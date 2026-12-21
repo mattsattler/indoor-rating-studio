@@ -55,7 +55,7 @@
     `<path d="M90 7v12" transform="rotate(${-135+270*i/(ticks-1)} 90 90)"/>`).join('');
   const marks = Array.from($('gauge').children);
   function freshDraft(last) {
-    return { id:null, player:(last && last.player)||'Zava', team:(last && last.team)||'Northland Nomads', opponent:'', date:today,
+    return { id:null, seasonId:S.validSeason(last?.seasonId)||state.activeSeasonId, player:(last && last.player)||'Zava', team:(last && last.team)||'Northland Nomads', opponent:'', date:today,
       position:(last && last.position)||'midfielder', positionShares:E.cleanPositionShares(last && last.positionShares), minutes:25, result:'none', stats:E.defaultStats() };
   }
   if (!state.draft || typeof state.draft!=='object') state.draft = freshDraft();
@@ -80,9 +80,9 @@
   }
   function hydrateFields() {
     fields.forEach(id=>{const input=$(id);if(input)input.value=state.draft[id] ?? '';});
-    const chosen=S.validSeason(state.draft.seasonId);
-    $('matchSeason').innerHTML='<option value="">By date</option>'+roster.yearOptions(chosen);
-    $('matchSeason').value=chosen||'';
+    const chosen=S.validSeason(state.draft.seasonId)||state.activeSeasonId;
+    $('matchSeason').innerHTML=roster.sessionOptions(chosen);
+    $('matchSeason').value=chosen;
     $('minutes').value=state.draft.minutes;
     $('date').value=state.draft.date;
     E.POSITION_KEYS.forEach(k=>{$('split-'+k).value=state.draft.positionShares[k];});
@@ -255,7 +255,7 @@
     foulsWon: ['A foul committed by the opponent against this player.', 'Count a referee-awarded foul drawn while the player is involved in the action.', 'An ordinary bump with no foul decision is not recorded.'],
     fouls: ['A foul committed by this player.', 'Count each foul called by the referee against the player.', 'If a card is also shown, record the foul and card as separate consequences.'],
     yellow: ['A yellow disciplinary card shown to this player.', 'Count the actual caution cards shown, up to the app’s two-yellow limit.', 'Do not estimate based on rough challenges alone.'],
-    red: ['A red card or equivalent sending-off issued to this player.', 'Enter 1 only when the player is formally sent off.', 'If the dismissal results from a second yellow, record the actual two yellows and red consistently throughout the season.'],
+    red: ['A red card or equivalent sending-off issued to this player.', 'Enter 1 only when the player is formally sent off.', 'If the dismissal results from a second yellow, record the actual two yellows and red consistently throughout the session.'],
     errors: ['A clear outfield-player mistake leading directly to an opponent goal.', 'Count when an identifiable preventable error directly causes the goal, not merely because the player was on the court.', 'Avoid also using this for the same own goal unless an additional separate error occurred.'],
     ownGoals: ['A goal officially credited into the player’s own net.', 'Count only when the scoring authority designates an own goal.', 'Do not count a routine defensive deflection as an own goal unless officially recorded as one.'],
     saves: ['An ordinary goalkeeper save preventing a shot on target from becoming a goal.', 'Count each opposing on-target attempt stopped by the keeper, including penalty saves.', 'Goalkeeper catches of non-shot passes belong under Successful claims, not Saves.'],
@@ -328,7 +328,7 @@
       state.draft.player=player.name;
       state.draft.team='Northland Nomads';
       state.draft.position=player.position;
-      state.draft.seasonId=S.validSeason(year)||'';
+      state.draft.seasonId=S.validSeason(year)||state.draft.seasonId;
       state.draft.positionShares=E.cleanPositionShares();
     }
     hydrateFields();renderEvents();renderLive();persist();showView('studio');notify('New match ready.');
@@ -375,7 +375,7 @@
       const subtotal=r.groups.find(x=>x.id===g.id).subtotal;
       return `<section class="report-section"><div class="report-section-head"><strong>${escapeHTML(g.title)}</strong><span>${nfmt(subtotal)} pts</span></div><table class="report-table"><thead><tr><th>TRACKED EVENT</th><th>COUNT</th><th>WEIGHT</th><th>POS.</th><th>IMPACT</th></tr></thead><tbody>${rowData}</tbody></table></section>`;
     }).join('');
-    $('reportBody').innerHTML=`<div class="report-brand"><img src="icons/icon-192.webp" alt="" width="26" height="26"> Indoor Studio</div><div class="report-hero"><div><h2>${escapeHTML(m.player)}</h2><p>${escapeHTML(m.seasonId)} season</p></div><div class="report-score"><strong>${r.rating.toFixed(1)}</strong><span>${escapeHTML(r.grade.toUpperCase())}</span></div></div><div class="report-meta">${meta.map(([label,val])=>`<div><span>${label}</span><strong>${escapeHTML(val)}</strong></div>`).join('')}</div>${keyMetrics}${sections}<div class="report-final"><div><b>Final match rating</b><small>6.5 baseline ${nfmt(r.net)} event points · capped at 3.0–10.0</small></div><strong>${r.rating.toFixed(1)} / 10</strong></div><div class="report-disclaimer">This report includes all ${E.EVENTS.length} event types, including zero counts. Each impact is the count multiplied by the saved weight and position factor. Accuracy and turnover totals are derived from recorded actions. Indoor Studio uses independent scoring weights.</div>`;
+    $('reportBody').innerHTML=`<div class="report-brand"><img src="icons/icon-192.webp" alt="" width="26" height="26"> Indoor Studio</div><div class="report-hero"><div><h2>${escapeHTML(m.player)}</h2><p>${escapeHTML(S.seasonName(m.seasonId))}</p></div><div class="report-score"><strong>${r.rating.toFixed(1)}</strong><span>${escapeHTML(r.grade.toUpperCase())}</span></div></div><div class="report-meta">${meta.map(([label,val])=>`<div><span>${label}</span><strong>${escapeHTML(val)}</strong></div>`).join('')}</div>${keyMetrics}${sections}<div class="report-final"><div><b>Final match rating</b><small>6.5 baseline ${nfmt(r.net)} event points · capped at 3.0–10.0</small></div><strong>${r.rating.toFixed(1)} / 10</strong></div><div class="report-disclaimer">This report includes all ${E.EVENTS.length} event types, including zero counts. Each impact is the count multiplied by the saved weight and position factor. Accuracy and turnover totals are derived from recorded actions. Indoor Studio uses independent scoring weights.</div>`;
     $('reportModal').hidden=false;
     document.querySelectorAll('body>header,body>main,body>footer').forEach(x=>x.inert=true);
     document.body.style.overflow='hidden';
@@ -398,10 +398,10 @@
     const t=totals();
     $('libraryStats').innerHTML=summaryHTML('TOTAL MATCHES',t.matches,'Saved performances')+summaryHTML('AVERAGE RATING',avgRating(state.matches),'Across saved matches')+summaryHTML('TOTAL GOALS',t.goals,'Recorded goals')+summaryHTML('TOTAL ASSISTS',t.assists,'Recorded assists');
     $('libraryCount').textContent=state.matches.length===1?'1 match':state.matches.length+' matches';
-    let matches=state.matches.filter(m=>`${m.player} ${m.team} ${m.opponent}`.toLowerCase().includes($('librarySearch').value.toLowerCase().trim()));
+    let matches=state.matches.filter(m=>`${m.player} ${m.team} ${m.opponent} ${S.seasonName(m.seasonId)}`.toLowerCase().includes($('librarySearch').value.toLowerCase().trim()));
     const sort=$('librarySort').value;
     matches=[...matches].sort((a,b)=>sort==='oldest'?a.date.localeCompare(b.date):sort==='rating'?b.rating-a.rating:sort==='player'?a.player.localeCompare(b.player):b.date.localeCompare(a.date));
-    $('libraryList').innerHTML=matches.length?matches.map(m=>`<div class="library-item"><div class="library-item-main">${roster.matchAvatar(m.player)}<div><div class="record-title">${escapeHTML(m.player)} <span class="versus">vs ${escapeHTML(m.opponent||'Unknown')}</span></div><div class="record-sub">${dateLabel(m.date)} · ${escapeHTML(formatPosition(m.position,m.positionShares))} · ${m.minutes} min · ${m.stats.goals}G ${m.stats.assists}A</div></div></div><div class="record-right"><strong class="record-rating ${m.rating<6?'low':''}">${m.rating.toFixed(1)}</strong><button class="small-btn" type="button" data-report="${escapeHTML(m.id)}">Report</button><button class="small-btn" type="button" data-edit="${escapeHTML(m.id)}">Edit</button><button class="small-btn delete" type="button" data-delete="${escapeHTML(m.id)}">Delete</button></div></div>`).join(''):`<div class="empty-state"><div class="empty-orbit">${icon('library')}</div>${t.matches?'<strong>No results</strong><p>Try another player, team or opponent.</p>':'<strong>No saved matches</strong><p>Save your first match or import a backup from settings.</p><button class="btn btn-primary" type="button" id="emptyNewMatch">Open studio</button>'}</div>`;
+    $('libraryList').innerHTML=matches.length?matches.map(m=>`<div class="library-item"><div class="library-item-main">${roster.matchAvatar(m.player)}<div><div class="record-title">${escapeHTML(m.player)} <span class="versus">vs ${escapeHTML(m.opponent||'Unknown')}</span></div><div class="record-sub">${dateLabel(m.date)} · ${escapeHTML(S.seasonName(m.seasonId))} · ${escapeHTML(formatPosition(m.position,m.positionShares))} · ${m.minutes} min · ${m.stats.goals}G ${m.stats.assists}A</div></div></div><div class="record-right"><strong class="record-rating ${m.rating<6?'low':''}">${m.rating.toFixed(1)}</strong><button class="small-btn" type="button" data-report="${escapeHTML(m.id)}">Report</button><button class="small-btn" type="button" data-edit="${escapeHTML(m.id)}">Edit</button><button class="small-btn delete" type="button" data-delete="${escapeHTML(m.id)}">Delete</button></div></div>`).join(''):`<div class="empty-state"><div class="empty-orbit">${icon('library')}</div>${t.matches?'<strong>No results</strong><p>Try another player, team or opponent.</p>':'<strong>No saved matches</strong><p>Save your first match or import a backup from settings.</p><button class="btn btn-primary" type="button" id="emptyNewMatch">Open studio</button>'}</div>`;
     const empty=$('emptyNewMatch');if(empty)empty.addEventListener('click',()=>showView('studio'));
   }
   function renderAnalytics() {
@@ -423,7 +423,7 @@
       const hasTotals=Object.keys(parsed.manualSeasonStats||{}).length>0;
       if(!parsed.matches.length && !hasTotals){notify('The backup contains no matches or manually recorded totals.',true);return;}
       const replace=$('importMode').value==='replace';
-      if(replace && !window.confirm(`Replace your ${state.matches.length} saved matches and manual season totals with the contents of this file? Export a backup first if needed.`))return;
+      if(replace && !window.confirm(`Replace your ${state.matches.length} saved matches and manual session totals with the contents of this file? Export a backup first if needed.`))return;
       if(replace){
         state.matches=parsed.matches;
         if(parsed.weights)state.weights=parsed.weights;

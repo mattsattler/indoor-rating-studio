@@ -30,9 +30,12 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
   const initials=p=>p.name.split(' ').map(x=>x.charAt(0)).join('').slice(0,2);
   const fmt=v=>Number(v).toLocaleString('en-US');
   const percent=(made,total)=>total?Math.round(100*made/total)+'%':'—';
-  const yearNow=Number(S.TODAY().slice(0,4));
-  const years=()=>[...new Set([String(yearNow-1),String(yearNow),String(yearNow+1),...state.seasons.map(s=>s.id),...state.matches.map(m=>m.seasonId),...Object.keys(state.manualSeasonStats)])].filter(S.validSeason).sort().reverse();
-  const yearOptions=chosen=>[...new Set([...years(),S.validSeason(chosen)])].filter(Boolean).sort().reverse().map(y=>`<option value="${y}" ${chosen===y?'selected':''}>${y}</option>`).join('');
+  function sessionOptions(chosen){
+    // Include any older assignments in a restored backup without rolling the three sessions forward.
+    const ids=new Set(state.seasons.map(s=>s.id));
+    if(S.validSeason(chosen))ids.add(String(chosen));
+    return [...ids].map(id=>`<option value="${id}" ${chosen===id?'selected':''}>${esc(S.seasonName(id))}</option>`).join('');
+  }
   let filter='all', query='', current=null, period='', pair=['matt-sattler','john-paris'],compareYears=['',''],per50=false;
   function avatar(p,large=false){
     const img=p.photo?`<img src="player-photos/${p.photo}${large?'':'-thumb'}.png" alt="" decoding="async">`:esc(initials(p));
@@ -42,9 +45,9 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
     const player=byId(S.playerKey(name));
     return player?avatar(player):`<div class="record-avatar">${esc((name||'P').slice(0,2).toUpperCase())}</div>`;
   }
-  const options=year=>`<option value="" ${year?'':'selected'}>All seasons</option>${yearOptions(year)}`;
+  const options=year=>`<option value="" ${year?'':'selected'}>All sessions</option>${sessionOptions(year)}`;
   function snapshot(player,year){
-    // Each manual value supersedes only its own event in its own season.
+    // Each manual value supersedes only its own event in its own session.
     const games=state.matches.filter(m=>S.playerKey(m.player)===player.id&&(!year||m.seasonId===year)).sort((a,b)=>b.date.localeCompare(a.date));
     const empty=()=>({appearances:0,minutes:0,...E.defaultStats()});
     const perYear=new Map(),manual=new Set();
@@ -74,9 +77,9 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
     t.lost=t.passBad+t.dribbleLost+t.badTouch+t.posLost;
     t.duelPct=percent(t.duelsWon,t.duelsWon+t.duelsLost);
     t.ga=t.goals+t.assists;
-    return {games,totals,manual};
+    return {games,totals,manual,empty:!games.length && !manual.size};
   }
-  const seasonSelect=()=>`<select id="rosterYear" aria-label="Roster season">${options(period)}</select>`;
+  const seasonSelect=()=>`<select id="rosterYear" aria-label="Roster session">${options(period)}</select>`;
   const searchBox=(id,label,value='')=>`<label class="squad-search">${icon('find')}<input type="search" aria-label="${label}" placeholder="${label}" id="${id}" autocomplete="off" value="${esc(value)}"></label>`;
   function card(p,picking){
     const selected=picking&&S.playerKey(state.draft.player)===p.id;
@@ -120,6 +123,7 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
     ['Defending','shield',[['tackles','Successful tackles'],['intercepts','Interceptions'],['blocks','Blocked shots'],['recoveries','Ball recoveries'],['duelPct','Duel success']]]
   ];
   const statValue=(snap,k)=>{
+    if(snap.empty)return '—';
     const v=snap.totals[k];
     return `${snap.manual.has(k)?'<small class="manual-note">Manual</small>':''}${typeof v==='number'?fmt(v):v}`;
   };
@@ -128,7 +132,7 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
   function profile(p){
     current=p;
     const data=snapshot(p,period),t=data.totals;
-    const recent=data.games.slice(0,6).map(m=>`<button class="squad-game" data-game="${esc(m.id)}" type="button"><span><strong>${m.opponent?'vs '+esc(m.opponent):'Opponent unknown'}</strong><small>${esc(dateLabel(m.date))} · ${m.minutes} min</small></span><span class="record-rating ${m.rating<6?'low':''}">${m.rating.toFixed(1)}</span>${icon('chevron')}</button>`).join('');
+    const recent=data.games.slice(0,6).map(m=>`<button class="squad-game" data-game="${esc(m.id)}" type="button"><span><strong>${m.opponent?'vs '+esc(m.opponent):'Opponent unknown'}</strong><small>${esc(dateLabel(m.date))} · ${esc(S.seasonName(m.seasonId))} · ${m.minutes} min</small></span><span class="record-rating ${m.rating<6?'low':''}">${m.rating.toFixed(1)}</span>${icon('chevron')}</button>`).join('');
     const info=[['Position',p.position==='mixed'?'Mixed positions':roles[p.position]],['Preferred foot',p.foot],['Birthdate',p.birthdate||'—'],['Club',team],['Hometown',p.hometown||'—']];
     root.innerHTML=`<div class="page-heading profile-top">${backButton()}<div class="heading-actions"><button type="button" class="btn btn-secondary" data-compare>${icon('compare')}Compare</button>
       <button type="button" class="btn btn-primary" data-start>${icon('plus')}New match</button></div></div>
@@ -140,19 +144,19 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
       </section>
       <div class="section-header season-head"><h3>${icon('chart')}Performance</h3>${seasonSelect()}</div>
       <section class="surface squad-kpis" aria-label="Player totals">
-        ${kpi('Average rating',t.rating,`${data.games.length} rated ${data.games.length===1?'match':'matches'}`)}
-        ${kpi('Appearances',fmt(t.appearances),`${fmt(t.minutes)} minutes`)}
-        ${kpi('Goals',fmt(t.goals),`${fmt(t.shots)} ${t.shots===1?'shot':'shots'}`)}
-        ${kpi('Assists',fmt(t.assists),`${fmt(t.keyPass)} key ${t.keyPass===1?'pass':'passes'}`)}
+        ${kpi('Average rating',t.rating,data.empty?'No ratings':`${data.games.length} rated ${data.games.length===1?'match':'matches'}`)}
+        ${kpi('Appearances',data.empty?'—':fmt(t.appearances),data.empty?'No minutes logged':`${fmt(t.minutes)} minutes`)}
+        ${kpi('Goals',data.empty?'—':fmt(t.goals),data.empty?'No shots logged':`${fmt(t.shots)} ${t.shots===1?'shot':'shots'}`)}
+        ${kpi('Assists',data.empty?'—':fmt(t.assists),data.empty?'No passes logged':`${fmt(t.keyPass)} key ${t.keyPass===1?'pass':'passes'}`)}
       </section>
-      ${data.manual.size?'<p class="small-footnote">Includes manual season totals. Ratings use saved matches only.</p>':''}
+      ${data.manual.size?'<p class="small-footnote">Includes manual session totals. Ratings use saved matches only.</p>':''}
       <div class="squad-panels">${groups.map(([title,ico,rows])=>`<section class="surface"><h3>${icon(ico)}${title}</h3>${rows.map(([k,l])=>statRow(data,k,l)).join('')}</section>`).join('')}</div>
       <div class="squad-bottom">
         <section class="surface"><div class="section-header"><h3>All ${E.EVENTS.length} events</h3><button class="btn btn-ghost" type="button" data-edit-totals>${icon('edit')}Edit totals</button></div>
           ${E.GROUPS.map(g=>details(g,g.events.map(([k,l])=>statRow(data,k,l)).join(''))).join('')}
         </section>
         <section class="surface"><div class="section-header"><h3>Recent matches</h3></div>
-          ${recent||`<div class="squad-empty">${icon('pitch')}<p>No saved matches ${period?'for '+esc(period):'yet'}.</p><button class="text-link" type="button" data-start>Track a match</button></div>`}
+          ${recent||`<div class="squad-empty">${icon('pitch')}<p>No saved matches ${period?'for '+esc(S.seasonName(period)):'yet'}.</p><button class="text-link" type="button" data-start>Track a match</button></div>`}
         </section>
       </div>`;
   }
@@ -162,10 +166,11 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
       const p=byId(id),side=i?'Right':'Left';
       return `<div class="compare-pick"><div class="compare-line">${avatar(p)}<div>
         <select aria-label="${side} player" data-compare-player="${i}">${players.map(pl=>`<option value="${pl.id}" ${pl.id===id?'selected':''}>${esc(pl.name)}</option>`).join('')}</select>
-        <select aria-label="${side} season" data-compare-year="${i}">${options(compareYears[i])}</select></div></div></div>`;
+        <select aria-label="${side} session" data-compare-year="${i}">${options(compareYears[i])}</select></div></div></div>`;
     };
     function row(key,label){
       const values=stats.map(s=>{
+        if(s.empty)return '—';
         const v=s.totals[key];
         if(typeof v!=='number')return v;
         if(!per50||['minutes','appearances'].includes(key))return fmt(v);
@@ -196,9 +201,9 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
     const input=(k,label)=>`<label class="total-field"><span>${esc(label)}</span>
       <input name="${k}" type="number" min="0" max="999999" step="1" inputmode="numeric" placeholder="Auto" value="${values[k]??''}"></label>`;
     dialog.className='squad-dialog edit-totals';
-    dialog.innerHTML=`${dialogTitle('Edit season totals')}
-      <div class="edit-context"><strong>${esc(current.name)}</strong><select id="editYear" aria-label="Season to edit">${yearOptions(year)}</select></div>
-      <p>Each value replaces that season’s match total. Leave a field blank to calculate it from saved matches.</p>
+    dialog.innerHTML=`${dialogTitle('Edit session totals')}
+      <div class="edit-context"><strong>${esc(current.name)}</strong><select id="editYear" aria-label="Session to edit">${sessionOptions(year)}</select></div>
+      <p>Each value replaces that session’s match total. Leave a field blank to calculate it from saved matches.</p>
       <form id="totalsForm">
         <div class="edit-inputs">${input('appearances','Appearances')}${input('minutes','Minutes played')}
           ${E.GROUPS.map(g=>`<h4>${esc(g.title)}</h4>${g.events.map(([k,l])=>input(k,l)).join('')}`).join('')}
@@ -216,13 +221,13 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
     else if(all[y]){delete all[y][current.id];if(!Object.keys(all[y]).length)delete all[y];}
     Object.assign(state,S.normalizeSeasonState(state));
     const saved=persist();dialog.close();period=y;profile(current);
-    if(saved)notify(`Updated ${y} totals for ${current.name}.`);
+    if(saved)notify(`Updated ${S.seasonName(y)} totals for ${current.name}.`);
     else notify('Browser storage is unavailable. Export a JSON backup to keep these totals.',true);
   });
   dialog.addEventListener('change',event=>{
     if(event.target.id==='editYear'){
       const form=dialog.querySelector('form');
-      if(Array.from(form.querySelectorAll('input')).some(el=>el.value!==el.defaultValue)&&!window.confirm('Discard unsaved totals and change seasons?')){
+      if(Array.from(form.querySelectorAll('input')).some(el=>el.value!==el.defaultValue)&&!window.confirm('Discard unsaved totals and change sessions?')){
         event.target.value=event.target.querySelector('[selected]').value;return;
       }
       editTotals(event.target.value);
@@ -265,5 +270,5 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
     else return;
     window.scrollTo(0,0);
   });
-  return {open:directory,pick,yearOptions,matchAvatar};
+  return {open:directory,pick,sessionOptions,matchAvatar};
 };

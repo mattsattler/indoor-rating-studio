@@ -8,13 +8,17 @@
   const uniqueId = () => (global.crypto && typeof global.crypto.randomUUID === 'function') ? global.crypto.randomUUID() : `match-${Date.now()}-${Math.random().toString(36).slice(2,10)}`;
   const text = (v, max=160) => String(v == null ? '' : v).slice(0,max).trim();
   const safeDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v)) && !Number.isNaN(Date.parse(String(v))) ? String(v) : TODAY();
-  // Season IDs are independent of match dates: indoor seasons may cross calendar years.
-  // Unlabeled legacy matches are assigned by their recorded calendar year only once.
-  const FIRST_ARCHIVE = TODAY().slice(0,4);
-  const INITIAL_ACTIVE = FIRST_ARCHIVE;
+  // These are stable storage keys from older backups. Display order is independent
+  // of the current calendar year and of each match's actual date.
+  const SESSION_IDS = Object.freeze(['2026','2027','2025']);
+  const INITIAL_ACTIVE = SESSION_IDS[0];
   const validSeason = v => /^20\d{2}$/.test(String(v||'')) ? String(v) : null;
-  const seasonFromDate = date => validSeason(String(date||'').slice(0,4)) || FIRST_ARCHIVE;
-  const seasonName = id => String(id)+' Season';
+  // Only records from older versions without an assignment need a date fallback.
+  const seasonFromDate = date => validSeason(String(date||'').slice(0,4)) || INITIAL_ACTIVE;
+  function seasonName(id) {
+    const index=SESSION_IDS.indexOf(String(id));
+    return index<0 ? 'Archive '+String(id) : 'Session '+(index+1);
+  }
   const playerKey = name => String(name||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90);
   const manualKeys = ['appearances','minutes',...E.EVENTS.map(ev=>ev.key)];
   function cleanManualSeasonStats(input){
@@ -41,7 +45,7 @@
     return out;
   }
   function cleanSeasons(raw,matches,activeHint,manual){
-    const ids=new Set([INITIAL_ACTIVE]);
+    const ids=new Set(SESSION_IDS);
     const archivedById={};
     if(Array.isArray(raw))for(const entry of raw){
       const id=validSeason(typeof entry==='object' && entry ? entry.id : entry);
@@ -53,7 +57,7 @@
     for(const id of Object.keys(manual||{})){if(validSeason(id))ids.add(id);}
     let active=validSeason(activeHint) || INITIAL_ACTIVE;
     ids.add(active);
-    return {seasons:[...ids].sort().map(id=>({id,name:seasonName(id),archived:id===active?false:(archivedById[id] ?? Number(id)<Number(active))})),active};
+    return {seasons:[...ids].map(id=>({id,name:seasonName(id),archived:id!==active && (archivedById[id] ?? !SESSION_IDS.includes(id))})),active};
   }
   function normalizeSeasonState(input){
     const matches=Array.isArray(input.matches)?input.matches:[];
@@ -154,19 +158,19 @@
     const eventKeys = E.EVENTS.map(ev => ev.key);
     const weightKeys = eventKeys.map(key => 'weight:'+key);
     const metricKeys = ['passCompletionPct','dribbleCompletionPct','shotAccuracyPct','totalPossessionLost','passAttempts','dribbleAttempts','shotAttempts','shotsOnTarget','shotsOffTarget'];
-    const cols = [...meta,...shareKeys,...metricKeys,...eventKeys,...weightKeys];
+    const cols = [...meta,'session',...shareKeys,...metricKeys,...eventKeys,...weightKeys];
     const rows = [cols];
     matches.forEach(item => {
       const m = normalizeMatch(item);
       const r = E.calculate(m.stats, m.position, m.weights, m.positionShares);
-      rows.push([...meta.map(k => m[k]), ...E.POSITION_KEYS.map(k => m.position === 'mixed' ? m.positionShares[k] : ''), r.passAccuracy??'', r.dribbleAccuracy??'', r.shotAccuracy??'', r.totalPossessionLost, r.passAttempts, r.dribbleAttempts, r.shotAttempts, r.shotsOnTarget, r.shotsOffTarget, ...eventKeys.map(k => m.stats[k]), ...eventKeys.map(k => m.weights[k])]);
+      rows.push([...meta.map(k => m[k]), seasonName(m.seasonId), ...E.POSITION_KEYS.map(k => m.position === 'mixed' ? m.positionShares[k] : ''), r.passAccuracy??'', r.dribbleAccuracy??'', r.shotAccuracy??'', r.totalPossessionLost, r.passAttempts, r.dribbleAttempts, r.shotAttempts, r.shotsOnTarget, r.shotsOffTarget, ...eventKeys.map(k => m.stats[k]), ...eventKeys.map(k => m.weights[k])]);
     });
     return csvTable(rows);
   }
   function exportReportCSV(match) {
     const m = normalizeMatch(match);
     const result = E.calculate(m.stats, m.position, m.weights, m.positionShares);
-    const rows = [['Indoor Rating Studio','Match report'],['Season',m.seasonId],['Player',m.player],['Team',m.team],['Opponent',m.opponent],['Date',m.date],['Position',m.position],['Position allocation',m.position==='mixed'?E.POSITION_KEYS.filter(k=>m.positionShares[k]>0).map(k=>`${k}: ${m.positionShares[k]}%`).join(' / '):'Single position'],['Minutes',m.minutes],['Result',m.result],['Match rating',result.rating],['Pass completion (%)',result.passAccuracy===null?'':result.passAccuracy],['Passes completed',m.stats.passGood],['Pass attempts',result.passAttempts],['Shot accuracy (%)',result.shotAccuracy===null?'':result.shotAccuracy],['Total shots',result.shotAttempts],['Shots on target',result.shotsOnTarget],['Shots off target',result.shotsOffTarget],['Dribble completion (%)',result.dribbleAccuracy===null?'':result.dribbleAccuracy],['Dribbles completed',m.stats.dribbleWon],['Dribble attempts',result.dribbleAttempts],['Total possession lost',result.totalPossessionLost],[],['Category','Event','Count','Base weight','Position multiplier','Rating impact']];
+    const rows = [['Indoor Rating Studio','Match report'],['Session',seasonName(m.seasonId)],['Player',m.player],['Team',m.team],['Opponent',m.opponent],['Date',m.date],['Position',m.position],['Position allocation',m.position==='mixed'?E.POSITION_KEYS.filter(k=>m.positionShares[k]>0).map(k=>`${k}: ${m.positionShares[k]}%`).join(' / '):'Single position'],['Minutes',m.minutes],['Result',m.result],['Match rating',result.rating],['Pass completion (%)',result.passAccuracy===null?'':result.passAccuracy],['Passes completed',m.stats.passGood],['Pass attempts',result.passAttempts],['Shot accuracy (%)',result.shotAccuracy===null?'':result.shotAccuracy],['Total shots',result.shotAttempts],['Shots on target',result.shotsOnTarget],['Shots off target',result.shotsOffTarget],['Dribble completion (%)',result.dribbleAccuracy===null?'':result.dribbleAccuracy],['Dribbles completed',m.stats.dribbleWon],['Dribble attempts',result.dribbleAttempts],['Total possession lost',result.totalPossessionLost],[],['Category','Event','Count','Base weight','Position multiplier','Rating impact']];
     E.GROUPS.forEach(group => {
       group.events.forEach(([key,label]) => rows.push([group.title,label,m.stats[key],m.weights[key],result.factors[group.id],Number(result.impact[key].toFixed(4))]));
       rows.push([group.title+' subtotal','','','','',Number(result.groups.find(g=>g.id===group.id).subtotal.toFixed(4))]);

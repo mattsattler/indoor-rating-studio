@@ -17,13 +17,15 @@ Keep match backups off public websites and repositories. Matches stay in browser
 
 ## Team roster
 
-The Roster tab includes the 15 Northland Nomads players. Filter by position or search by name. Open a profile to see the player’s details, season totals and recent match reports. Select Compare to view two players or two seasons side by side.
+The Roster tab includes the 15 Northland Nomads players. Filter by position or search by name. Open a profile to see the player’s details, session totals and recent match reports. Select Compare to view two players or two sessions side by side.
 
 **New match** on a profile begins a fresh performance for that player. **Roster** beside Player name in Match Studio fills in the player, team and default role while retaining the events in the current draft. You can still type a name.
 
 Roster totals match saved names regardless of capitalization and spacing. Nicknames like Zava remain separate. To associate a saved match with a roster player, edit that match in Match library, select the player and save the update.
 
-By default a match uses its date’s calendar year. Select a different season for indoor schedules that cross years. Old season IDs are retained. The profile’s **Edit totals** control replaces individual counts for a single season. Clear a value to calculate it from saved matches again. Average ratings only include saved matches. Full JSON backups carry manual season totals. CSV files carry individual matches.
+Choose **Session 1**, **Session 2** or **Session 3** in Match details. Changing the match date leaves the session unchanged. A new installation starts on Session 1. A new match keeps your previous selection unless you start it from a profile filtered to a specific session.
+
+Existing matches and manual totals keep their original backup IDs. Session 1 uses `2026`, Session 2 uses `2027` and Session 3 uses `2025`. Session 3 starts empty when there are no records for that ID. A dash means no data has been recorded. The profile’s **Edit totals** control replaces individual counts for a single session. Clear a value to calculate it from saved matches again. Average ratings only include saved matches. Full JSON backups carry manual session totals. CSV files carry individual matches.
 
 Roster names, positions, supplied birthdates and portraits are static parts of this package. Anyone with access to the published files can see them. Use private hosting to keep the roster private. Match entries and manual totals remain in the local browser.
 
