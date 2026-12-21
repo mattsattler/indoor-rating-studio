@@ -27,7 +27,7 @@ Choose **Session 1**, **Session 2** or **Session 3** in Match details. Changing 
 
 Existing matches and manual totals keep their original backup IDs. Session 1 uses `2026`, Session 2 uses `2027` and Session 3 uses `2025`. Session 3 starts empty when there are no records for that ID. A dash means no data has been recorded. The profile’s **Edit totals** control replaces individual counts for a single session. Clear a value to calculate it from saved matches again. Average ratings only include saved matches. Full JSON backups carry manual session totals. CSV files carry individual matches.
 
-Roster names, positions, supplied birthdates and portraits are static parts of this package. Anyone with access to the published files can see them. Use private hosting to keep the roster private. Match entries and manual totals remain in the local browser.
+Roster names, positions and portraits are static parts of this package. Anyone with access to the published files can see them. Use private hosting to keep the roster private. Match entries and manual totals remain in the local browser.
 
 ## Track a match
 

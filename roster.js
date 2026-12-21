@@ -7,21 +7,21 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
     'john-paris': 'john-paris'
   });
   const players = [
-    {name:'Matt Sattler',position:'mixed',birthdate:'08/26/2001',hometown:'Kansas City'},
-    {name:'Cubarsi Castillo',position:'defender',birthdate:null},
-    {name:'Blake Aerni',position:'mixed',birthdate:null},
-    {name:'Joe Epperson',position:'mixed',birthdate:null},
-    {name:'John Paris',position:'mixed',birthdate:'06/12/2001'},
-    {name:'Jason Snowden',position:'defender',birthdate:null},
-    {name:'Seth Snowden',position:'mixed',birthdate:null},
-    {name:'Jacob Garza',position:'mixed',birthdate:null},
-    {name:'Josh Garza',position:'defender',birthdate:null},
-    {name:'Michael Morgan',position:'defender',birthdate:null},
-    {name:'Alex Finazzo',position:'mixed',birthdate:null},
-    {name:'Anthony Valenciano',position:'forward',birthdate:null},
-    {name:'Billy Lipp',position:'mixed',birthdate:null},
-    {name:'Joe Reina',position:'mixed',birthdate:null},
-    {name:'Jackson Williams',position:'mixed',birthdate:null}
+    {name:'Matt Sattler',position:'mixed',hometown:'Kansas City'},
+    {name:'Cubarsi Castillo',position:'defender'},
+    {name:'Blake Aerni',position:'mixed'},
+    {name:'Joe Epperson',position:'mixed'},
+    {name:'John Paris',position:'mixed'},
+    {name:'Jason Snowden',position:'defender'},
+    {name:'Seth Snowden',position:'mixed'},
+    {name:'Jacob Garza',position:'mixed'},
+    {name:'Josh Garza',position:'defender'},
+    {name:'Michael Morgan',position:'defender'},
+    {name:'Alex Finazzo',position:'mixed'},
+    {name:'Anthony Valenciano',position:'forward'},
+    {name:'Billy Lipp',position:'mixed'},
+    {name:'Joe Reina',position:'mixed'},
+    {name:'Jackson Williams',position:'mixed'}
   ].map((p,i)=>({ ...p,id:p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),index:i,foot:'Right', photo:playerPhotos[p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')]||null }));
   const root=document.getElementById('rosterRoot'), dialog=document.getElementById('squadDialog');
   const roles={mixed:'Mixed',forward:'Forward',defender:'Defender',keeper:'Goalkeeper',midfielder:'Midfielder'};
@@ -133,7 +133,7 @@ window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,n
     current=p;
     const data=snapshot(p,period),t=data.totals;
     const recent=data.games.slice(0,6).map(m=>`<button class="squad-game" data-game="${esc(m.id)}" type="button"><span><strong>${m.opponent?'vs '+esc(m.opponent):'Opponent unknown'}</strong><small>${esc(dateLabel(m.date))} · ${esc(S.seasonName(m.seasonId))} · ${m.minutes} min</small></span><span class="record-rating ${m.rating<6?'low':''}">${m.rating.toFixed(1)}</span>${icon('chevron')}</button>`).join('');
-    const info=[['Position',p.position==='mixed'?'Mixed positions':roles[p.position]],['Preferred foot',p.foot],['Birthdate',p.birthdate||'—'],['Club',team],['Hometown',p.hometown||'—']];
+    const info=[['Position',p.position==='mixed'?'Mixed positions':roles[p.position]],['Preferred foot',p.foot],['Club',team],['Hometown',p.hometown||'—']];
     root.innerHTML=`<div class="page-heading profile-top">${backButton()}<div class="heading-actions"><button type="button" class="btn btn-secondary" data-compare>${icon('compare')}Compare</button>
       <button type="button" class="btn btn-primary" data-start>${icon('plus')}New match</button></div></div>
       <section class="squad-banner player-banner" aria-label="Player profile">

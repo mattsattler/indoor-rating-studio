@@ -1,6 +1,6 @@
 // Indoor Rating Studio V3 Beta: static offline assets only.
 // Bump CACHE_NAME when changing the app's offline asset set.
-const CACHE_NAME = 'indoor-studio-v3-sessions-20261221-2';
+const CACHE_NAME = 'indoor-studio-v3-roster-privacy-20261221-1';
 const APP_FILES = [
   './',
   './index.html',
@@ -12,7 +12,7 @@ const APP_FILES = [
   './pwa.js',
   './manifest.webmanifest',
   './roster.css',
-  './roster.js?v=sessions-1',
+  './roster.js?v=roster-privacy-1',
   './icons/icon-180.webp',
   './icons/icon-192.webp',
   './icons/icon-512.webp',
