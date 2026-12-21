@@ -10,8 +10,8 @@
   const safeDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v)) && !Number.isNaN(Date.parse(String(v))) ? String(v) : TODAY();
   // Season IDs are independent of match dates: indoor seasons may cross calendar years.
   // Unlabeled legacy matches are assigned by their recorded calendar year only once.
-  const FIRST_ARCHIVE = '2026';
-  const INITIAL_ACTIVE = '2027';
+  const FIRST_ARCHIVE = TODAY().slice(0,4);
+  const INITIAL_ACTIVE = FIRST_ARCHIVE;
   const validSeason = v => /^20\d{2}$/.test(String(v||'')) ? String(v) : null;
   const seasonFromDate = date => validSeason(String(date||'').slice(0,4)) || FIRST_ARCHIVE;
   const seasonName = id => String(id)+' Season';
@@ -41,7 +41,7 @@
     return out;
   }
   function cleanSeasons(raw,matches,activeHint,manual){
-    const ids=new Set([FIRST_ARCHIVE,INITIAL_ACTIVE]);
+    const ids=new Set([INITIAL_ACTIVE]);
     const archivedById={};
     if(Array.isArray(raw))for(const entry of raw){
       const id=validSeason(typeof entry==='object' && entry ? entry.id : entry);
@@ -137,7 +137,7 @@
     catch (_) { return false; }
   }
   function exportBackup(state) {
-    return { type: TYPE, version: 2, exportedAt: new Date().toISOString(), format: 'Northland Nomads',
+    return { type: TYPE, version: 2, exportedAt: new Date().toISOString(), format: 'Indoor Rating Studio',
       matches: state.matches.map(normalizeMatch), weights: E.cleanWeights(state.weights),
       ...normalizeSeasonState(state) };
   }
@@ -166,9 +166,9 @@
   function exportReportCSV(match) {
     const m = normalizeMatch(match);
     const result = E.calculate(m.stats, m.position, m.weights, m.positionShares);
-    const rows = [['Northland Nomads','Match report'],['Season',m.seasonId],['Player',m.player],['Team',m.team],['Opponent',m.opponent],['Date',m.date],['Position',m.position],['Position allocation',m.position==='mixed'?E.POSITION_KEYS.filter(k=>m.positionShares[k]>0).map(k=>`${k}: ${m.positionShares[k]}%`).join(' / '):'Single position'],['Minutes',m.minutes],['Result',m.result],['Match rating',result.rating],['Pass completion (%)',result.passAccuracy===null?'':result.passAccuracy],['Passes completed',m.stats.passGood],['Pass attempts',result.passAttempts],['Shot accuracy (%)',result.shotAccuracy===null?'':result.shotAccuracy],['Total shots',result.shotAttempts],['Shots on target',result.shotsOnTarget],['Shots off target',result.shotsOffTarget],['Dribble completion (%)',result.dribbleAccuracy===null?'':result.dribbleAccuracy],['Dribbles completed',m.stats.dribbleWon],['Dribble attempts',result.dribbleAttempts],['Total possession lost',result.totalPossessionLost],[],['Category','Event','Count','Base weight','Position multiplier','Rating impact']];
+    const rows = [['Indoor Rating Studio','Match report'],['Season',m.seasonId],['Player',m.player],['Team',m.team],['Opponent',m.opponent],['Date',m.date],['Position',m.position],['Position allocation',m.position==='mixed'?E.POSITION_KEYS.filter(k=>m.positionShares[k]>0).map(k=>`${k}: ${m.positionShares[k]}%`).join(' / '):'Single position'],['Minutes',m.minutes],['Result',m.result],['Match rating',result.rating],['Pass completion (%)',result.passAccuracy===null?'':result.passAccuracy],['Passes completed',m.stats.passGood],['Pass attempts',result.passAttempts],['Shot accuracy (%)',result.shotAccuracy===null?'':result.shotAccuracy],['Total shots',result.shotAttempts],['Shots on target',result.shotsOnTarget],['Shots off target',result.shotsOffTarget],['Dribble completion (%)',result.dribbleAccuracy===null?'':result.dribbleAccuracy],['Dribbles completed',m.stats.dribbleWon],['Dribble attempts',result.dribbleAttempts],['Total possession lost',result.totalPossessionLost],[],['Category','Event','Count','Base weight','Position multiplier','Rating impact']];
     E.GROUPS.forEach(group => {
-      group.events.forEach(([key,label]) => rows.push([group.title,label,m.stats[key],m.weights[key],result.factors[E.BY_KEY[key].factorGroup],Number(result.impact[key].toFixed(4))]));
+      group.events.forEach(([key,label]) => rows.push([group.title,label,m.stats[key],m.weights[key],result.factors[group.id],Number(result.impact[key].toFixed(4))]));
       rows.push([group.title+' subtotal','','','','',Number(result.groups.find(g=>g.id===group.id).subtotal.toFixed(4))]);
     });
     rows.push(['Total event impact','','','','',Number(result.net.toFixed(4))]);

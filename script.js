@@ -8,7 +8,6 @@
   const loaded = S.load();
   const state = loaded.state;
   const today = S.TODAY();
-  Object.assign(state,S.normalizeSeasonState(state));
   const escapeHTML = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const nfmt = (value, digits=2) => (value >= 0 ? '+' : '') + Number(value).toFixed(digits);
   const pct = value => Math.min(100,Math.max(0,value));
@@ -19,13 +18,48 @@
   let toastTimeout=null;
   let currentView='studio';
   let advancedPassingOpen=false;
+  const icon = name => `<svg class="icon i-${name}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const groupIcons={attack:'target', passing:'pass', defense:'shield', discipline:'flag', goalkeeping:'goal'};
+  const groupTone={attack:'#f38a52',passing:'#8883ec',defense:'#26b586',discipline:'#e3b741',goalkeeping:'#4999eb'};
+  const countLabel = (count, noun) => count+' '+noun+(count===1?'':'s');
+  const setExpanded=(trigger,expanded)=>{
+    trigger.setAttribute('aria-expanded',String(expanded));
+    $(trigger.getAttribute('aria-controls')).hidden=!expanded;
+  };
+  function revealDetails(){setExpanded($('toggleSetup'),true);}
+  function setMenu(open){
+    $('menu').setAttribute('aria-expanded', String(open));
+    $('navigation').classList.toggle('is-open',open);
+  }
+  ['toggleSetup','scoreHelp'].forEach(id=>$(id).addEventListener('click',e=>{
+    setExpanded(e.currentTarget,e.currentTarget.getAttribute('aria-expanded')!=='true');
+  }));
+  $('menu').addEventListener('click',()=>setMenu(!$('navigation').classList.contains('is-open')));
+  document.addEventListener('click',e=>{if(!e.target.closest('#menu,#navigation'))setMenu(false);});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&$('navigation').classList.contains('is-open')){setMenu(false);$('menu').focus();}
+  });
+  $('theme').setAttribute('aria-pressed',String(document.documentElement.classList.contains('dark')));
+  $('theme').addEventListener('click',()=>{
+    const dark=document.documentElement.classList.toggle('dark');
+    $('theme').setAttribute('aria-pressed',String(dark));
+    try{localStorage.setItem('studio-theme',dark?'dark':'light');}catch(_){}
+  });
+  $('editPlayer').addEventListener('click',()=>{
+    revealDetails();$('player').focus();$('player').select();
+    $('toggleSetup').scrollIntoView({block:'center'});
+  });
+  // Tick marks span a 270-degree sweep. The visible rating is out of ten.
+  const ticks=60;
+  $('gauge').innerHTML=Array.from({length:ticks},(_,i)=>
+    `<path d="M90 7v12" transform="rotate(${-135+270*i/(ticks-1)} 90 90)"/>`).join('');
+  const marks = Array.from($('gauge').children);
   function freshDraft(last) {
-    return { id:null, seasonId:state.activeSeasonId, player:(last && last.player)||'Zava', team:(last && last.team)||'Northland Nomads', opponent:'', date:today,
+    return { id:null, player:(last && last.player)||'Zava', team:(last && last.team)||'Northland Nomads', opponent:'', date:today,
       position:(last && last.position)||'midfielder', positionShares:E.cleanPositionShares(last && last.positionShares), minutes:25, result:'none', stats:E.defaultStats() };
   }
   if (!state.draft || typeof state.draft!=='object') state.draft = freshDraft();
   state.draft = { ...freshDraft(), ...state.draft, positionShares:E.cleanPositionShares(state.draft.positionShares), stats:E.cleanStats(state.draft.stats) };
-  state.draft.seasonId=state.matches.find(m=>m.id===state.draft.id)?.seasonId || (S.validSeason(state.draft.seasonId)&&state.seasons.some(item=>item.id===state.draft.seasonId)?state.draft.seasonId:state.activeSeasonId);
   state.weights = E.cleanWeights(state.weights);
   const fields=['player','team','opponent','date','position','minutes','result'];
 
@@ -36,25 +70,30 @@
   function persist() {
     const okay = S.save(state);
     const label=$('saveState');
-    label.textContent=okay?'● Locally saved':'● Backup recommended';
-    label.style.color=okay?'#83d4bb':'#ffaf9c';
+    label.textContent=okay?'Saved locally':'Export backup';
+    label.parentNode.title=okay?'Saved locally on this device':'Storage unavailable. Export a backup.';
+    label.parentElement.classList.toggle('warn',!okay);
     $('storageIndicator').textContent=okay?'Browser storage available':'Browser storage unavailable';
     $('storageIndicator').classList.toggle('warn',!okay);
     if(!okay && !storageWarningShown) {storageWarningShown=true;notify('This browser may not allow local-file storage. Export JSON to avoid losing your records.',true);}
+    return okay;
   }
   function hydrateFields() {
     fields.forEach(id=>{const input=$(id);if(input)input.value=state.draft[id] ?? '';});
+    const chosen=S.validSeason(state.draft.seasonId);
+    $('matchSeason').innerHTML='<option value="">By date</option>'+roster.yearOptions(chosen);
+    $('matchSeason').value=chosen||'';
     $('minutes').value=state.draft.minutes;
-    renderSeasonControls();
-    $('matchSeason').value=state.draft.seasonId;
     $('date').value=state.draft.date;
     E.POSITION_KEYS.forEach(k=>{$('split-'+k).value=state.draft.positionShares[k];});
     renderPositionSplit();
-    $('editingNotice').textContent=state.draft.id?'Editing saved performance • Save to update':'New unsaved performance';
+    $('editingNotice').textContent=state.draft.id?'Editing a saved match. Save to update the report.':'Preview the full breakdown before saving.';
+    q('#saveMatchTop>span').firstChild.textContent=state.draft.id?'Update':'Save';
+    $('saveMatch').lastChild.textContent=state.draft.id?'Update & view report':'Save & view report';
   }
   function readFields() {
+    state.draft.seasonId=$('matchSeason').value;
     fields.forEach(id=>{let val=$(id).value; if(id==='minutes')val=Math.max(0,Math.min(50,Number(val)||0));state.draft[id]=val;});
-    state.draft.seasonId=S.validSeason($('matchSeason').value)||state.activeSeasonId;
     if(!['forward','midfielder','defender','keeper','mixed'].includes(state.draft.position))state.draft.position='midfielder';
     if(!['win','draw','loss','none'].includes(state.draft.result))state.draft.result='none';
   }
@@ -84,33 +123,28 @@
     if(state.draft.position!=='mixed')return true;
     if(E.positionShareTotal(state.draft.positionShares)===100)return true;
     showView('studio');
-    $('split-forward').focus();
+    revealDetails();$('split-forward').focus();
     notify('Mixed positions must add up to exactly 100% before saving or generating a report.',true);
     return false;
   }
   function renderTabs() {
-    $('eventTabs').innerHTML=E.GROUPS.map(g=>`<button type="button" role="tab" aria-selected="${g.id===activeGroup}" data-tab="${g.id}" class="event-tab ${g.id===activeGroup?'selected':''}" style="--tone:${g.tint}"><span class="event-tab-dot"></span>${escapeHTML(g.short)}</button>`).join('');
+    $('eventTabs').innerHTML=E.GROUPS.map(g=>`<button type="button" role="tab" aria-controls="eventGrid" aria-selected="${g.id===activeGroup}" tabindex="${g.id===activeGroup?0:-1}" data-tab="${g.id}" class="event-tab ${g.id===activeGroup?'selected':''}">${icon(groupIcons[g.id])}${escapeHTML(g.short)}</button>`).join('');
   }
   function eventRow(key,label,hint,group) {
     const val=state.draft.stats[key];const weight=state.weights[key];
-    const impact=val*weight*E.positionFactors(state.draft.position,state.draft.positionShares)[E.BY_KEY[key].factorGroup];
-    return `<div class="event-item" title="${escapeHTML(hint)}"><div class="event-label"><strong>${escapeHTML(label)}</strong><small>${weight>=0?'+':''}${weight.toFixed(3)} / event${val ? ` · ${nfmt(impact)} impact` : ''}</small></div><div class="counter"><button type="button" aria-label="Subtract ${escapeHTML(label)}" data-minus="${key}">−</button><input type="number" min="0" max="99999" step="1" inputmode="numeric" aria-label="${escapeHTML(label)} count" data-count="${key}" value="${val}"><button type="button" class="plus" aria-label="Add ${escapeHTML(label)}" data-plus="${key}">+</button></div></div>`;
+    const impact=val*weight*E.positionFactors(state.draft.position,state.draft.positionShares)[group.id];
+    return `<div class="event-item${val?' counted':''}" title="${escapeHTML(hint)}"><div class="event-label"><strong>${escapeHTML(label)}</strong><small>${weight>=0?'+':''}${weight.toFixed(3)} / event${val ? ` · ${nfmt(impact)} impact` : ''}</small></div><div class="counter"><button type="button" aria-label="Subtract ${escapeHTML(label)}" data-minus="${key}">−</button><input type="number" min="0" max="99999" step="1" inputmode="numeric" aria-label="${escapeHTML(label)} count" data-count="${key}" value="${val}"><button type="button" class="plus" aria-label="Add ${escapeHTML(label)}" data-plus="${key}">+</button></div></div>`;
   }
   function renderEvents() {
     const group=E.GROUPS.find(g=>g.id===activeGroup);
     $('groupTitle').textContent=group.title;
     $('groupSubtitle').textContent=group.description;
-    if (activeGroup==='possession') {
-      // Preserve all passing subtypes and place dribbles + turnovers in Possession.
-      // Passing subtypes stay collapsed, exactly as in the previous release.
-      const countRows=keys=>keys.map(key=>{
-        const event=E.BY_KEY[key];return eventRow(event.key,event.label,event.hint,group);
-      }).join('');
-      $('eventGrid').innerHTML=
-        `<div class="event-subhead">PASSING</div>` + countRows(['passGood','passBad','keyPass','longGood']) +
-        `<details id="extraPassing" class="extra-events" ${advancedPassingOpen?'open':''}><summary>Additional passing events <span>Through balls &amp; crosses</span></summary><div class="extra-events-grid">${countRows(['through','crossGood'])}</div></details>` +
-        `<div class="event-subhead">DRIBBLING</div>` + countRows(['dribbleWon','dribbleLost']) +
-        `<div class="event-subhead">BALL CONTROL</div>` + countRows(['posLost','badTouch']);
+    if(activeGroup==='passing') {
+      // Keep legacy through-ball and crossing data accessible without crowding the four core passing controls.
+      const core=group.events.slice(0,4);
+      const optional=group.events.slice(4);
+      $('eventGrid').innerHTML=core.map(([key,label,weight,hint])=>eventRow(key,label,hint,group)).join('') +
+        `<details id="extraPassing" class="extra-events" ${advancedPassingOpen?'open':''}><summary>Additional passing events <span>Through balls &amp; crosses</span></summary><div class="extra-events-grid">${optional.map(([key,label,weight,hint])=>eventRow(key,label,hint,group)).join('')}</div></details>`;
     } else {
       $('eventGrid').innerHTML=group.events.map(([key,label,weight,hint])=>eventRow(key,label,hint,group)).join('');
     }
@@ -121,7 +155,7 @@
     const r=result||calculate();
     const el=$('completionPanel');
     // Accuracy and success meters now live in the top dashboard, not a duplicated panel below Attack / Passing.
-    if(activeGroup==='possession') {
+    if(activeGroup==='discipline') {
       el.innerHTML=`<div class="efficiency-heading"><strong>POSSESSION LOST</strong><span>Automatically calculated</span></div><div class="turnover-total"><strong>${r.totalPossessionLost}</strong><span>TOTAL TURNOVERS</span></div><p class="efficiency-note">${r.stats.passBad} inaccurate passes + ${r.stats.dribbleLost} failed dribbles + ${r.stats.badTouch} unsuccessful touches + ${r.stats.posLost} dispossessions. This total is informational, not an extra penalty.</p>`;
     } else el.innerHTML='';
   }
@@ -130,50 +164,63 @@
     for(const [key] of group.events){
       const row=q(`[data-count="${key}"]`);
       if (!row) continue;
-      const impact=state.draft.stats[key]*state.weights[key]*E.positionFactors(state.draft.position,state.draft.positionShares)[E.BY_KEY[key].factorGroup];
+      const impact=state.draft.stats[key]*state.weights[key]*E.positionFactors(state.draft.position,state.draft.positionShares)[group.id];
+      row.closest('.event-item').classList.toggle('counted',state.draft.stats[key]>0);
       row.closest('.event-item').querySelector('small').textContent=`${state.weights[key]>=0?'+':''}${state.weights[key].toFixed(3)} / event${state.draft.stats[key] ? ` · ${nfmt(impact)} impact` : ''}`;
     }
   }
   function calculate() { return E.calculate(state.draft.stats,state.draft.position,state.weights,state.draft.positionShares); }
   function renderLive() {
     const r=calculate();
-    const minutes=Math.max(0,Math.min(50,Number(state.draft.minutes)||0));
-    const ratio=pct((r.rawRating-3)/7*100);
-    $('ratingDial').style.setProperty('--angle',ratio+'%');
     $('ratingNumber').textContent=r.rating.toFixed(1);
-    $('ratingGrade').textContent=r.grade.toUpperCase();
-    $('ratingProgressFill').style.width=ratio+'%';
-    $('ratingChange').textContent=nfmt(r.net)+' event points';
-    $('heroName').innerHTML='<span class="hero-overline">PLAYER PERFORMANCE</span><br>'+escapeHTML(state.draft.player||'Unnamed player');
-    $('heroPosition').textContent=state.draft.position==='mixed'?'MIXED POSITIONS':state.draft.position.toUpperCase();
+    $('ratingGrade').textContent=r.grade;
+    marks.forEach((mark,i)=>mark.classList.toggle('lit',i<Math.round(ticks*r.rating/10)));
+    $('heroName').textContent=String(state.draft.player||'').trim()||'Unnamed player';
+    const nameLength = $('heroName').textContent.length;
+    $('heroName').title=$('heroName').textContent;
+    $('heroName').className=nameLength>17?'long-name':nameLength>11?'medium-name':nameLength>6?'full-name':'';
+    const minutes = Math.max(0,Math.min(50,Number(state.draft.minutes)||0));
+    $('minuteFill').style.width=minutes*2+'%';
+    $('minuteFill').parentNode.title=minutes+' of 50 minutes ('+(minutes*2)+'%)';
+    $('heroTeam').textContent=state.draft.team;
+    $('teamLine').hidden=!String(state.draft.team||'').trim();
+    $('heroPosition').textContent=state.draft.position==='mixed'?'Mixed positions':formatPosition(state.draft.position);
     renderPositionSplit();
-    $('heroOpponent').textContent=state.draft.opponent ? `VS ${state.draft.opponent.toUpperCase()}`:'ADD YOUR OPPONENT';
-    $('minuteLabel').textContent=`${minutes} of 50 minutes (${Math.round(minutes*2)}%)`;
-    $('minuteFill').style.width=(minutes*2)+'%';
+    $('heroOpponent').hidden=!String(state.draft.opponent||'').trim();
+    $('heroOpponent').textContent='vs '+state.draft.opponent;
     $('kpiGA').textContent=r.goalContributions;
-    $('kpiGADetail').textContent=`${r.stats.goals} goals · ${r.stats.assists} assists`;
-    $('kpiPass').textContent=r.passAccuracy===null?'—':r.passAccuracy+'%';
-    $('kpiPassDetail').textContent=r.passAccuracy===null?'No passes logged':`${r.stats.passGood} / ${r.passAttempts} passes completed`;
-    $('kpiShot').textContent=r.shotAccuracy===null?'—':r.shotAccuracy+'%';
-    $('kpiShotDetail').textContent=r.shotAccuracy===null?'No shots logged':`${r.shotsOnTarget} / ${r.shotAttempts} shots on target`;
-    $('kpiDribble').textContent=r.dribbleAccuracy===null?'—':r.dribbleAccuracy+'%';
-    $('kpiDribbleDetail').textContent=r.dribbleAccuracy===null?'No dribbles logged':`${r.stats.dribbleWon} / ${r.dribbleAttempts} dribbles completed`;
-    $('kpiPassFill').style.width=(r.passAccuracy===null?0:r.passAccuracy)+'%';
-    $('kpiShotFill').style.width=(r.shotAccuracy===null?0:r.shotAccuracy)+'%';
-    $('kpiDribbleFill').style.width=(r.dribbleAccuracy===null?0:r.dribbleAccuracy)+'%';
+    $('kpiGADetail').textContent=countLabel(r.stats.goals,'goal')+' · '+countLabel(r.stats.assists,'assist');
+    function meter(id,rate,made,total,unit){
+      $('kpi'+id).textContent=rate===null?'—':rate+'%';
+      $('kpi'+id+'Detail').textContent=rate===null?'No '+unit+' yet':made+' of '+total;
+      $('kpi'+id+'Fill').style.width=(rate||0)+'%';
+      $('kpi'+id+'Fill').parentNode.hidden=rate===null;
+    }
+    meter('Pass',r.passAccuracy,r.stats.passGood,r.passAttempts,'passes');
+    meter('Shot',r.shotAccuracy,r.shotsOnTarget,r.shotAttempts,'shots');
+    meter('Dribble',r.dribbleAccuracy,r.stats.dribbleWon,r.dribbleAttempts,'dribbles');
     $('kpiLost').textContent=r.totalPossessionLost;
-    $('kpiLostDetail').textContent='From recorded turnovers';
+    $('kpiLostDetail').textContent=r.totalPossessionLost===1?'Turnover':'Turnovers';
     $('netImpact').textContent=nfmt(r.net);
+    $('netImpact').className=r.net<0?'negative':r.net>0?'positive':'';
     $('sideRating').textContent=r.rating.toFixed(1);
-    $('breakdownRows').innerHTML=r.groups.map(group=>`<div><div class="breakdown-title"><span>${escapeHTML(group.title)}</span><strong class="${group.subtotal<0?'negative':''}">${nfmt(group.subtotal)}</strong></div><div class="breakdown-track"><span style="background:${group.subtotal<0?'#ed8291':group.tint};width:${Math.min(100,Math.abs(group.subtotal)/2*100)}%"></span></div></div>`).join('');
+    $('actionCount').textContent=countLabel(r.totalActions,'event');
+    $('kpiLost').classList.toggle('large-count',r.totalPossessionLost>9999);
+    $('kpiGA').classList.toggle('large-count',r.goalContributions>9999);
+    $('breakdownRows').innerHTML=r.groups.map(g=>`
+      <button type="button" class="breakdown-row" data-group="${g.id}" title="Log ${escapeHTML(g.title.toLowerCase())} events" style="--tone:${groupTone[g.id]}">
+        <span class="breakdown-title"><i></i>${escapeHTML(g.title)}</span>
+        <span class="breakdown-track"><i style="width:${pct(Math.abs(g.subtotal)/2*100)}%;background:${g.subtotal<0?'var(--red)':'var(--tone)'}"></i></span>
+        <strong class="${g.subtotal<0?'negative':g.subtotal>0?'positive':''}">${nfmt(g.subtotal)}</strong>
+      </button>`).join('');
     const group=r.groups.find(g=>g.id===activeGroup);
-    $('groupTotal').innerHTML=`${nfmt(group.subtotal)} <span>PTS</span>`;
+    $('groupTotal').textContent=nfmt(group.subtotal)+' pts';
     $('groupTotal').classList.toggle('negative',group.subtotal<0);
     refreshEventDescriptions();
     renderEfficiency(r);
   }
   function renderWeights() {
-    $('weightList').innerHTML=E.GROUPS.map(g=>`<div class="weight-category" style="--tone:${g.tint}"><span></span>${escapeHTML(g.title)}</div>${g.events.map(([key,label])=>`<div class="weight-row"><label for="weight-${key}">${escapeHTML(label)}</label><input class="weight-input" id="weight-${key}" data-weight="${key}" type="number" min="-10" max="10" step="0.005" value="${state.weights[key]}"></div>`).join('')}`).join('');
+    $('weightList').innerHTML=E.GROUPS.map(g=>`<div class="weight-category" style="--tone:${groupTone[g.id]}"><span></span>${escapeHTML(g.title)}</div>${g.events.map(([key,label])=>`<div class="weight-row"><label for="weight-${key}">${escapeHTML(label)}</label><input class="weight-input" id="weight-${key}" data-weight="${key}" type="number" min="-10" max="10" step="0.005" value="${state.weights[key]}"></div>`).join('')}`).join('');
   }
   // Concrete definitions and operational tracking rules. Exactly one entry per engine event.
   // Glossary is UI-only; changing descriptions must never mutate event weights or saved data.
@@ -223,7 +270,7 @@
     const positions=[['Forward','forward'],['Midfielder','midfielder'],['Defender','defender'],['Goalkeeper','keeper']];
     $('methodFactorGrid').innerHTML=`<div class="factor-grid-head"><span>POSITION</span><span>ATTACK</span><span>PASSING</span><span>DEFENSE</span><span>OTHER</span><span>KEEPER</span></div>`+positions.map(([label,pos])=>{
       const f=E.FACTORS[pos];return `<div class="factor-grid-row"><strong>${label}</strong>${['attack','passing','defense','discipline','goalkeeping'].map(k=>`<span class="${f[k]!==1?'factor-accent':''}">${f[k].toFixed(2)}×</span>`).join('')}</div>`;
-    }).join('')+`<div class="factor-grid-row mixed-factor-note"><strong>Mixed positions</strong><span style="grid-column:span 5">Time-weighted average of each position’s original event multipliers; e.g. 60% forward + 40% defender.</span></div>`;
+    }).join('')+`<div class="factor-grid-row mixed-factor-note"><strong>Mixed positions</strong><span style="grid-column:span 5">Time-weighted average of each position’s multipliers; e.g. 60% forward + 40% defender.</span></div>`;
     const derived=[
       ['SHOT ACCURACY','(goals + saved/on-target shots) ÷ all six shot outcomes','Goals and saved/on-target shots count as accurate. Blocked attempts and all three missed-shot categories count in the denominator. This is not goal conversion.','#ff7d89'],
       ['PASS COMPLETION','completed passes ÷ (completed + inaccurate passes)','Key, long, through and cross categories are subsets of completed passes; they do not increase total attempts.','#9585ff'],
@@ -243,7 +290,7 @@
       if(!events.length)return '';
       matched+=events.length;
       const expanded=search||priorOpen.has(g.id)||(!$('methodGroups').dataset.initialized&&i===0);
-      return `<details class="method-group" data-method-group="${g.id}" style="--tone:${g.tint}" ${expanded?'open':''}><summary><span class="method-group-dot"></span><div><strong>${escapeHTML(g.title)}</strong><small>${escapeHTML(g.description)}</small></div><span class="method-group-count">${events.length} EVENTS</span><span class="method-chevron">⌄</span></summary><div class="method-event-list">${events.map(([key,label])=>{
+      return `<details class="method-group" data-method-group="${g.id}" style="--tone:${groupTone[g.id]}" ${expanded?'open':''}><summary><span class="method-group-dot"></span><div><strong>${escapeHTML(g.title)}</strong><small>${escapeHTML(g.description)}</small></div><span class="method-group-count">${events.length} EVENTS</span><span class="method-chevron">⌄</span></summary><div class="method-event-list">${events.map(([key,label])=>{
         const [definition,record,avoid]=EVENT_GUIDE[key];const w=state.weights[key];
         return `<article class="method-event"><div class="method-event-title"><strong>${escapeHTML(label)}</strong><span class="method-event-weight ${w<0?'negative':''}">${nfmt(w,3)} / event</span></div><p class="method-definition">${escapeHTML(definition)}</p><div class="method-event-details"><div><b>WHEN TO COUNT</b><p>${escapeHTML(record)}</p></div><div><b>AVOID / OVERLAP</b><p>${escapeHTML(avoid)}</p></div></div></article>`;
       }).join('')}</div></details>`;
@@ -251,92 +298,19 @@
     $('methodGroups').dataset.initialized='true';
     $('methodMatches').textContent=matched+' definition'+(matched===1?'':'s');
   }
-  // Season selection changes what is displayed; it never deletes or resets saved records.
-  function seasonOptions(selected){
-    return state.seasons.map(season=>`<option value="${escapeHTML(season.id)}" ${season.id===selected?'selected':''}>${escapeHTML(season.name)}${season.archived?' (Archive)':''}</option>`).join('');
-  }
-  function renderSeasonControls(){
-    document.querySelectorAll('.season-view-select').forEach(select=>{
-      if(document.activeElement===select)return;
-      select.innerHTML=seasonOptions(state.viewSeasonId);
-    });
-    document.querySelectorAll('.season-view-note').forEach(el=>{
-      el.textContent=state.viewSeasonId===state.activeSeasonId?'Active season · New statistics':'Archived season · Historical statistics';
-    });
-    const match=$('matchSeason');
-    if(match && document.activeElement!==match){match.innerHTML=seasonOptions(state.draft.seasonId);match.value=state.draft.seasonId;}
-  }
-  function setViewSeason(id){
-    if(!state.seasons.some(season=>season.id===id))return;
-    state.viewSeasonId=id;
-    persist();renderSeasonControls();
-    if(currentView==='roster')window.RosterView.render(state.matches,id,state.manualSeasonStats,state.seasons);
-    if(currentView==='library')renderLibrary();
-    if(currentView==='analytics')renderAnalytics();
-    if(currentView==='comparison' && window.ComparisonView)window.ComparisonView.render(state,id);
-    if(currentView==='data'){renderSeasonManager();$('manualSeason').value=id;renderManualSeasonEditor();}
-  }
-  function renderSeasonManager(){
-    const cards=$('seasonCards');
-    cards.innerHTML=state.seasons.map(season=>{
-      const count=state.matches.filter(m=>m.seasonId===season.id).length;
-      const manual=Object.keys(state.manualSeasonStats[season.id]||{}).length;
-      const current=season.id===state.activeSeasonId;
-      return `<div class="season-card ${current?'season-card-active':''}"><div class="season-card-label">${current?'CURRENT SEASON':'SEASON ARCHIVE'}</div><strong>${escapeHTML(season.name)}</strong><p>${count} saved ${count===1?'match':'matches'} · ${manual} manual player ${manual===1?'entry':'entries'}</p><button type="button" class="btn btn-secondary" data-manage-view-season="${season.id}">${season.id===state.viewSeasonId?'Viewing season':'View season'}</button></div>`;
-    }).join('');
-  }
-  function renderManualSeasonEditor(){
-    const playerSelect=$('manualPlayer');
-    const seasonSelect=$('manualSeason');
-    if(!playerSelect.options.length){
-      playerSelect.innerHTML=window.RosterView.players.map(p=>`<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`).join('');
-    }
-    const prev=state.seasons.some(season=>season.id===seasonSelect.value)?seasonSelect.value:state.viewSeasonId;
-    seasonSelect.innerHTML=seasonOptions(prev);
-    const current=(state.manualSeasonStats[seasonSelect.value]||{})[playerSelect.value]||{};
-    const inputRow=(key,label)=>`<label class="manual-stat-field"><span>${escapeHTML(label)}</span><input type="number" inputmode="numeric" min="0" max="999999" step="1" data-manual-key="${escapeHTML(key)}" value="${Object.prototype.hasOwnProperty.call(current,key)?current[key]:''}" placeholder="—"></label>`;
-    $('manualSeasonFields').innerHTML=`<div class="manual-stat-core">${inputRow('appearances','Appearances')}${inputRow('minutes','Minutes played')}</div><div class="manual-stat-groups">${E.GROUPS.map((g,i)=>`<details class="manual-stat-group" ${i===0?'open':''}><summary>${escapeHTML(g.title)} <span>${g.events.length} metrics</span></summary><div class="manual-stat-grid">${g.events.map(([key,label])=>inputRow(key,label)).join('')}</div></details>`).join('')}</div>`;
-    $('manualSeasonStatus').textContent=`${Object.keys(current).length} manually entered fields · blanks use saved matches`;
-  }
-  function saveManualSeason(){
-    const season=$('manualSeason').value,player=$('manualPlayer').value;
-    const values={};
-    for(const input of $('manualSeasonFields').querySelectorAll('[data-manual-key]')){
-      const v=input.value.trim();if(!v)continue;
-      const n=Number(v);
-      if(!Number.isInteger(n) || n<0 || n>999999){notify('Season statistics must be whole numbers from 0 to 999999.',true);input.focus();return;}
-      values[input.dataset.manualKey]=n;
-    }
-    state.manualSeasonStats[season]??={};
-    if(Object.keys(values).length)state.manualSeasonStats[season][player]=values;
-    else delete state.manualSeasonStats[season][player];
-    if(!Object.keys(state.manualSeasonStats[season]).length)delete state.manualSeasonStats[season];
-    persist();renderSeasonManager();renderManualSeasonEditor();notify('Season totals saved. No match records or ratings were changed.');
-  }
-  function startNextSeason(){
-    const old=state.activeSeasonId;
-    const next=String(Number(old)+1);
-    if(!S.validSeason(next)){notify('Season limit reached.',true);return;}
-    const currentMatches=state.matches.filter(m=>m.seasonId===old).length;
-    if(!window.confirm(`Archive ${S.seasonName(old)} (${currentMatches} saved matches) and start ${S.seasonName(next)}? Existing records and manual totals remain available. Export a backup first for extra safety.`))return;
-    state.seasons=state.seasons.map(s=>({...s,archived:s.id===old?true:s.archived}));
-    if(!state.seasons.some(s=>s.id===next))state.seasons.push({id:next,name:S.seasonName(next),archived:false});
-    state.activeSeasonId=next;state.viewSeasonId=next;
-    Object.assign(state,S.normalizeSeasonState(state));
-    if(!state.draft.id && !E.EVENTS.some(ev=>state.draft.stats[ev.key]))state.draft.seasonId=next;
-    hydrateFields();renderSeasonControls();renderSeasonManager();renderManualSeasonEditor();persist();
-    notify(`${S.seasonName(next)} is active. Previous seasons are preserved.`);
-  }
   function showView(view) {
-    if(!['studio','roster','library','analytics','comparison','data','methodology'].includes(view))return;
+    if(!['studio','roster','library','analytics','data','methodology'].includes(view))return;
     currentView=view;
+    setMenu(false);
     document.querySelectorAll('.view').forEach(el=>{el.hidden=el.id!=='view-'+view;el.classList.toggle('active',!el.hidden);});
-    document.querySelectorAll('[data-view]').forEach(btn=>btn.classList.toggle('selected',btn.dataset.view===view));
-    if(view==='roster' && window.RosterView)window.RosterView.render(state.matches,state.viewSeasonId,state.manualSeasonStats,state.seasons);
+    document.querySelectorAll('.nav-link,.settings-btn').forEach(btn=>{
+      btn.classList.toggle('selected',btn.dataset.view===view);
+      if(btn.dataset.view===view)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
+    });
+    if(view==='roster')roster.open();
     if(view==='library')renderLibrary();
     if(view==='analytics')renderAnalytics();
-    if(view==='comparison' && window.ComparisonView)window.ComparisonView.render(state,state.viewSeasonId);
-    if(view==='data'){renderWeights();renderSeasonManager();renderManualSeasonEditor();}
+    if(view==='data')renderWeights();
     if(view==='methodology')renderMethodology();
     window.scrollTo({top:0,behavior:'instant'});
   }
@@ -344,14 +318,26 @@
     if(E.EVENTS.some(e=>state.draft.stats[e.key]) && !window.confirm('Clear every recorded event in this match?'))return;
     state.draft.stats=E.defaultStats();renderEvents();renderLive();persist();notify('Event counts cleared.');
   }
-  function newMatch() {
+  function newMatch(player=null,year='') {
     if(state.draft.stats && E.EVENTS.some(e=>state.draft.stats[e.key]) && !window.confirm('Create a new match? Export or save the current performance first if you need it.'))return;
-    const last=state.draft;state.draft=freshDraft(last);hydrateFields();renderEvents();renderLive();persist();showView('studio');notify('New match ready.');
+    const last=state.draft;
+    activeGroup='attack';
+    revealDetails();
+    state.draft=freshDraft(last);
+    if(player){
+      state.draft.player=player.name;
+      state.draft.team='Northland Nomads';
+      state.draft.position=player.position;
+      state.draft.seasonId=S.validSeason(year)||'';
+      state.draft.positionShares=E.cleanPositionShares();
+    }
+    hydrateFields();renderEvents();renderLive();persist();showView('studio');notify('New match ready.');
+
   }
   function buildMatch() {
     readFields();
     if(!validPositionSplit())return null;
-    if(!state.draft.player.trim()) {showView('studio');$('player').focus();notify('Enter a player name before saving.',true);return null;}
+    if(!state.draft.player.trim()) {showView('studio');revealDetails();$('player').focus();notify('Enter a player name before saving.',true);return null;}
     const old=state.matches.find(m=>m.id===state.draft.id);
     const now=new Date().toISOString();
     return S.normalizeMatch({ ...state.draft, id:state.draft.id||S.uniqueId(),
@@ -362,6 +348,7 @@
     const index=state.matches.findIndex(item=>item.id===match.id);
     if(index>=0) state.matches[index]=match;else state.matches.unshift(match);
     state.draft.id=match.id;
+    Object.assign(state,S.normalizeSeasonState(state));
     hydrateFields();persist();openReport(match);notify(index>=0?'Match updated and report ready.':'Match saved and report ready.');
   }
   function previewMatch() {
@@ -372,193 +359,122 @@
   }
   function slug(str) { return String(str||'match').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,42)||'match'; }
   function reportFilename(ext) {return `${slug(reportMatch.player)}-${reportMatch.date}-rating-${reportMatch.rating}.${ext}`;}
+  let priorFocus=null;
   function openReport(input) {
+    priorFocus=document.activeElement;
     reportMatch=S.normalizeMatch(input);
-    const m=reportMatch;
-    const r=E.calculate(m.stats,m.position,m.weights,m.positionShares);
+    const m=reportMatch;const r=E.calculate(m.stats,m.position,m.weights,m.positionShares);
+    const meta=[['TEAM',m.team||'—'],['OPPONENT',m.opponent||'—'],['MATCH DATE',dateLabel(m.date)],['POSITION',formatPosition(m.position,m.positionShares)],['MINUTES',m.minutes+' / 50'],['RESULT',m.result==='none'?'Not recorded':m.result.toUpperCase()],['GOALS + ASSISTS',r.goalContributions],['EVENTS TRACKED',`${E.EVENTS.length} types`]];
     const rate=v=>v===null?'—':v+'%';
-    const resultLabel=m.result==='none'?'Not recorded':m.result.charAt(0).toUpperCase()+m.result.slice(1).toLowerCase();
-    const brandTitle='Northland Nomads Performance Analytics';
-    const summaryBlocks=`
-      <div class="report-summary-card report-summary-matchup">
-        <div class="report-summary-line"><span class="report-summary-label">Team</span><strong>${escapeHTML(m.team||'—')}</strong></div>
-        <div class="report-summary-vs">vs</div>
-        <div class="report-summary-line"><span class="report-summary-label">Opponent</span><strong>${escapeHTML(m.opponent||'—')}</strong></div>
-      </div>
-      <div class="report-summary-card report-summary-meta">
-        <div class="report-summary-line"><span class="report-summary-label">Season</span><strong>${escapeHTML(S.seasonName(m.seasonId))}</strong></div>
-        <div class="report-summary-line"><span class="report-summary-label">Match date</span><strong>${escapeHTML(m.date)}</strong></div>
-        <div class="report-summary-line"><span class="report-summary-label">Minutes</span><strong>${escapeHTML(m.minutes+' / 50 min')}</strong></div>
-        <div class="report-summary-line"><span class="report-summary-label">Position</span><strong>${escapeHTML(formatPosition(m.position,m.positionShares))}</strong></div>
-      </div>
-      <div class="report-summary-card report-summary-outcome">
-        <div class="report-summary-line"><span class="report-summary-label">Result</span><strong>${escapeHTML(resultLabel)}</strong></div>
-        <div class="report-summary-line"><span class="report-summary-label">Goals + Assists</span><strong>${escapeHTML(String(r.goalContributions))}</strong></div>
-        <div class="report-summary-line"><span class="report-summary-label">Events tracked</span><strong>${escapeHTML(E.EVENTS.length+' Event Types')}</strong></div>
-      </div>`;
-
-    const kpiCards=`<div class="report-kpi-strip">
-      <div class="report-kpi-card"><div class="report-kpi-value">${rate(r.shotAccuracy)}</div><div class="report-kpi-title">Shot Accuracy</div><div class="report-kpi-detail">(${r.shotsOnTarget} / ${r.shotAttempts})</div></div>
-      <div class="report-kpi-card"><div class="report-kpi-value">${rate(r.passAccuracy)}</div><div class="report-kpi-title">Pass Completion</div><div class="report-kpi-detail">(${r.stats.passGood} / ${r.passAttempts})</div></div>
-      <div class="report-kpi-card"><div class="report-kpi-value">${rate(r.dribbleAccuracy)}</div><div class="report-kpi-title">Dribble Completion</div><div class="report-kpi-detail">(${r.stats.dribbleWon} / ${r.dribbleAttempts})</div></div>
-      <div class="report-kpi-card"><div class="report-kpi-value">${r.totalPossessionLost}</div><div class="report-kpi-title">Possession Lost</div><div class="report-kpi-detail">All turnover causes</div></div>
-    </div>`;
-
-    const groupCards={};
-    E.GROUPS.forEach(g=>{
-      const subtotal=r.groups.find(x=>x.id===g.id).subtotal;
-      const rows=g.events.map(([key,label])=>{
+    const keyMetrics=`<div class="report-efficiency"><div><span>SHOT ACCURACY</span><strong>${rate(r.shotAccuracy)}</strong><small>${r.shotsOnTarget} / ${r.shotAttempts} shots on target</small><div class="report-metric-bar"><i style="width:${r.shotAccuracy||0}%;background:#ff7d89"></i></div></div><div><span>PASS COMPLETION</span><strong>${rate(r.passAccuracy)}</strong><small>${r.stats.passGood} / ${r.passAttempts} passes</small><div class="report-metric-bar"><i style="width:${r.passAccuracy||0}%;background:#7667df"></i></div></div><div><span>DRIBBLE COMPLETION</span><strong>${rate(r.dribbleAccuracy)}</strong><small>${r.stats.dribbleWon} / ${r.dribbleAttempts} dribbles</small><div class="report-metric-bar"><i style="width:${r.dribbleAccuracy||0}%;background:#14a887"></i></div></div><div><span>POSSESSION LOST</span><strong>${r.totalPossessionLost}</strong><small>Total turnovers</small></div></div>`;
+    const sections=E.GROUPS.map(g=>{
+      const factor=r.factors[g.id];const rowData=g.events.map(([key,label])=>{
         const impact=r.impact[key];
-        return `<tr><td>${escapeHTML(label)}</td><td class="${m.stats[key]===0?'zero':''}">${m.stats[key]}</td><td>${nfmt(m.weights[key],3)}</td><td class="${impact>0?'plus':impact<0?'minus':'zero'}">${nfmt(impact,3)}</td></tr>`;
+        return `<tr><td>${escapeHTML(label)}</td><td class="${m.stats[key]===0?'zero':''}">${m.stats[key]}</td><td>${nfmt(m.weights[key],3)}</td><td>${factor.toFixed(3)}×</td><td class="${impact>0?'plus':impact<0?'minus':'zero'}">${nfmt(impact,3)}</td></tr>`;
       }).join('');
-      groupCards[g.id]=`<section class="report-card report-card-${g.id}"><div class="report-card-head"><div class="report-card-title">${escapeHTML(g.title)}</div><div class="report-card-total ${subtotal<0?'negative':''}">${nfmt(subtotal)} pts</div></div><table class="report-table modern"><thead><tr><th>Event</th><th>Count</th><th>Weight</th><th>Impact</th></tr></thead><tbody>${rows}</tbody></table></section>`;
-    });
-
-    const sections=`<div class="report-sections-top">${groupCards.attack||''}${groupCards.possession||''}</div><div class="report-sections-bottom">${groupCards.defense||''}${groupCards.goalkeeping||''}${groupCards.other||''}</div>`;
-    const footer=`<div class="report-disclaimer">Generated report preserves the saved weights for this match. Impact = event count × event weight × position factor. Shot accuracy, pass completion, dribble completion, and possession lost are derived automatically from tracked counts.</div>`;
-
-    $('reportBody').innerHTML=`
-      <article class="report-page report-redesign">
-        <div class="report-topline">
-          <div class="report-topline-brand"><span class="report-topline-mark">//</span><span>${brandTitle}</span></div>
-          <div class="report-topline-version">V3 Beta</div>
-        </div>
-        <div class="report-showcase">
-          <div class="report-player-block">
-            <h1>${escapeHTML(m.player)}</h1>
-            <p>Full Match Performance Report</p>
-          </div>
-          <div class="report-rating-panel">
-            <div class="report-rating-label">Final Rating</div>
-            <div class="report-rating-main">${r.rating.toFixed(1)}<span>/ 10</span></div>
-            <div class="report-rating-grade">${escapeHTML(r.grade.toUpperCase())}</div>
-            <div class="report-rating-side"><div>6.5 Baseline</div><strong>${nfmt(r.net)} Event Pts</strong></div>
-          </div>
-        </div>
-        <div class="report-summary-grid">${summaryBlocks}</div>
-        ${kpiCards}
-        ${sections}
-        ${footer}
-      </article>`;
+      const subtotal=r.groups.find(x=>x.id===g.id).subtotal;
+      return `<section class="report-section"><div class="report-section-head"><strong>${escapeHTML(g.title)}</strong><span>${nfmt(subtotal)} pts</span></div><table class="report-table"><thead><tr><th>TRACKED EVENT</th><th>COUNT</th><th>WEIGHT</th><th>POS.</th><th>IMPACT</th></tr></thead><tbody>${rowData}</tbody></table></section>`;
+    }).join('');
+    $('reportBody').innerHTML=`<div class="report-brand"><img src="icons/icon-192.webp" alt="" width="26" height="26"> Indoor Studio</div><div class="report-hero"><div><h2>${escapeHTML(m.player)}</h2><p>${escapeHTML(m.seasonId)} season</p></div><div class="report-score"><strong>${r.rating.toFixed(1)}</strong><span>${escapeHTML(r.grade.toUpperCase())}</span></div></div><div class="report-meta">${meta.map(([label,val])=>`<div><span>${label}</span><strong>${escapeHTML(val)}</strong></div>`).join('')}</div>${keyMetrics}${sections}<div class="report-final"><div><b>Final match rating</b><small>6.5 baseline ${nfmt(r.net)} event points · capped at 3.0–10.0</small></div><strong>${r.rating.toFixed(1)} / 10</strong></div><div class="report-disclaimer">This report includes all ${E.EVENTS.length} event types, including zero counts. Each impact is the count multiplied by the saved weight and position factor. Accuracy and turnover totals are derived from recorded actions. Indoor Studio uses independent scoring weights.</div>`;
     $('reportModal').hidden=false;
+    document.querySelectorAll('body>header,body>main,body>footer').forEach(x=>x.inert=true);
     document.body.style.overflow='hidden';
     $('reportBody').scrollTop=0;
     $('reportClose').focus();
   }
-  function closeReport(){ $('reportModal').hidden=true; document.body.style.overflow=''; reportMatch=null; }
+  function closeReport(){
+    $('reportModal').hidden=true;
+    document.querySelectorAll('body>header,body>main,body>footer').forEach(x=>x.inert=false);
+    document.body.style.overflow='';reportMatch=null;
+    if(priorFocus)priorFocus.focus({preventScroll:true});
+  }
   function summaryHTML(label,value,detail) {return `<div class="summary-tile"><span>${label}</span><strong>${value}</strong><small>${detail}</small></div>`;}
   function avgRating(list) {return list.length?(list.reduce((t,m)=>t+m.rating,0)/list.length).toFixed(1):'—';}
   function totals() {
-    const matches=matchesForSelectedSeason();
-    return {matches:matches.length,goals:matches.reduce((n,m)=>n+m.stats.goals,0),assists:matches.reduce((n,m)=>n+m.stats.assists,0),minutes:matches.reduce((n,m)=>n+m.minutes,0)};
+    return {matches:state.matches.length,goals:state.matches.reduce((n,m)=>n+m.stats.goals,0),assists:state.matches.reduce((n,m)=>n+m.stats.assists,0),minutes:state.matches.reduce((n,m)=>n+m.minutes,0)};
   }
-  function matchesForSelectedSeason(){return state.matches.filter(m=>m.seasonId===state.viewSeasonId);}
   function dateLabel(d){const parsed=new Date(d+'T12:00:00');return Number.isNaN(parsed.getTime())?d:parsed.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});}
   function renderLibrary() {
     const t=totals();
-    $('libraryStats').innerHTML=summaryHTML('TOTAL MATCHES',t.matches,'Saved performances')+summaryHTML('AVERAGE RATING',avgRating(matchesForSelectedSeason()),'Across saved matches')+summaryHTML('TOTAL GOALS',t.goals,'Recorded goals')+summaryHTML('TOTAL ASSISTS',t.assists,'Recorded assists');
-    $('libraryCount').textContent=`${t.matches} matches`;
-    let matches=matchesForSelectedSeason().filter(m=>`${m.player} ${m.team} ${m.opponent}`.toLowerCase().includes($('librarySearch').value.toLowerCase().trim()));
+    $('libraryStats').innerHTML=summaryHTML('TOTAL MATCHES',t.matches,'Saved performances')+summaryHTML('AVERAGE RATING',avgRating(state.matches),'Across saved matches')+summaryHTML('TOTAL GOALS',t.goals,'Recorded goals')+summaryHTML('TOTAL ASSISTS',t.assists,'Recorded assists');
+    $('libraryCount').textContent=state.matches.length===1?'1 match':state.matches.length+' matches';
+    let matches=state.matches.filter(m=>`${m.player} ${m.team} ${m.opponent}`.toLowerCase().includes($('librarySearch').value.toLowerCase().trim()));
     const sort=$('librarySort').value;
     matches=[...matches].sort((a,b)=>sort==='oldest'?a.date.localeCompare(b.date):sort==='rating'?b.rating-a.rating:sort==='player'?a.player.localeCompare(b.player):b.date.localeCompare(a.date));
-    $('libraryList').innerHTML=matches.length?matches.map(m=>`<div class="library-item"><div class="library-item-main"><div class="record-avatar">${escapeHTML((m.player||'P').slice(0,2).toUpperCase())}</div><div><div class="record-title">${escapeHTML(m.player)} <span style="color:#8999b4;font-weight:500">vs ${escapeHTML(m.opponent||'Unknown')}</span></div><div class="record-sub">${dateLabel(m.date)} · ${escapeHTML(formatPosition(m.position,m.positionShares))} · ${m.minutes} min · ${m.stats.goals}G ${m.stats.assists}A</div></div></div><div class="record-right"><strong class="record-rating ${m.rating<6?'low':''}">${m.rating.toFixed(1)}</strong><button class="small-btn" type="button" data-report="${escapeHTML(m.id)}">Report</button><button class="small-btn" type="button" data-edit="${escapeHTML(m.id)}">Edit</button><button class="small-btn delete" type="button" data-delete="${escapeHTML(m.id)}">Delete</button></div></div>`).join(''):`<div class="empty-state"><div class="empty-orbit">◈</div><strong>No matches found</strong><p>Save a performance in Match Studio, or import an earlier backup.</p><button class="btn btn-primary" type="button" id="emptyNewMatch">Open studio ↗</button></div>`;
+    $('libraryList').innerHTML=matches.length?matches.map(m=>`<div class="library-item"><div class="library-item-main">${roster.matchAvatar(m.player)}<div><div class="record-title">${escapeHTML(m.player)} <span class="versus">vs ${escapeHTML(m.opponent||'Unknown')}</span></div><div class="record-sub">${dateLabel(m.date)} · ${escapeHTML(formatPosition(m.position,m.positionShares))} · ${m.minutes} min · ${m.stats.goals}G ${m.stats.assists}A</div></div></div><div class="record-right"><strong class="record-rating ${m.rating<6?'low':''}">${m.rating.toFixed(1)}</strong><button class="small-btn" type="button" data-report="${escapeHTML(m.id)}">Report</button><button class="small-btn" type="button" data-edit="${escapeHTML(m.id)}">Edit</button><button class="small-btn delete" type="button" data-delete="${escapeHTML(m.id)}">Delete</button></div></div>`).join(''):`<div class="empty-state"><div class="empty-orbit">${icon('library')}</div>${t.matches?'<strong>No results</strong><p>Try another player, team or opponent.</p>':'<strong>No saved matches</strong><p>Save your first match or import a backup from settings.</p><button class="btn btn-primary" type="button" id="emptyNewMatch">Open studio</button>'}</div>`;
     const empty=$('emptyNewMatch');if(empty)empty.addEventListener('click',()=>showView('studio'));
   }
-  function effectiveSeasonTotals(){
-    const games=matchesForSelectedSeason();
-    const manual=state.manualSeasonStats[state.viewSeasonId]||{};
-    const known=new Set();
-    const result={goals:0,assists:0,minutes:0};
-    window.RosterView.players.forEach(player=>{
-      const key=player.id;known.add(key);
-      const recorded=games.filter(game=>S.playerKey(game.player)===key);
-      const overrides=manual[key]||{};
-      ['goals','assists','minutes'].forEach(metric=>{
-        const recordedTotal=recorded.reduce((sum,game)=>sum+(metric==='minutes'?game.minutes:Number(game.stats[metric]||0)),0);
-        result[metric]+=Object.prototype.hasOwnProperty.call(overrides,metric)?overrides[metric]:recordedTotal;
-      });
-    });
-    games.filter(game=>!known.has(S.playerKey(game.player))).forEach(game=>{
-      result.goals+=Number(game.stats.goals)||0;
-      result.assists+=Number(game.stats.assists)||0;
-      result.minutes+=Number(game.minutes)||0;
-    });
-    return result;
-  }
   function renderAnalytics() {
-    const t=effectiveSeasonTotals();
-    const all=matchesForSelectedSeason();const scored=all.filter(m=>m.rating>=7).length;
-    $('analyticsKpis').innerHTML=summaryHTML('AVERAGE RATING',avgRating(all),'Recorded match ratings')+summaryHTML('HIGH-RATED GAMES',scored,'Ratings of 7.0 or higher')+summaryHTML('GOAL INVOLVEMENTS',t.goals+t.assists,`${t.goals} goals · ${t.assists} assists`)+summaryHTML('MINUTES PLAYED',t.minutes,'Including manual season totals');
+    const t=totals();
+    const all=state.matches;const scored=all.filter(m=>m.rating>=7).length;
+    $('analyticsKpis').innerHTML=summaryHTML('AVERAGE RATING',avgRating(all),'All saved games')+summaryHTML('HIGH-RATED GAMES',scored,'Ratings of 7.0 or higher')+summaryHTML('GOAL INVOLVEMENTS',t.goals+t.assists,countLabel(t.goals,'goal')+' · '+countLabel(t.assists,'assist'))+summaryHTML('MINUTES PLAYED',t.minutes,'Across all saved games');
     const recent=[...all].sort((a,b)=>a.date.localeCompare(b.date)).slice(-12);
-    $('ratingChart').innerHTML=recent.length?recent.map(m=>{const h=pct((m.rating-3)/7*100);return `<div class="chart-col" title="${escapeHTML(m.player)} · ${m.rating.toFixed(1)} vs ${escapeHTML(m.opponent||'Unknown')}"><span class="chart-value">${m.rating.toFixed(1)}</span><div class="chart-bar ${m.rating>=7?'green':''}" style="--h:${Math.max(2,h)}%"></div><div class="chart-label">${escapeHTML(m.player.split(' ')[0])}</div></div>`;}).join(''):'<div class="empty-state"><strong>No chart data yet</strong><p>Save matches to build your rating history.</p></div>';
+    $('ratingChart').innerHTML=recent.length?recent.map(m=>{const h=pct((m.rating-3)/7*100);return `<div class="chart-col" title="${escapeHTML(m.player)} · ${m.rating.toFixed(1)} vs ${escapeHTML(m.opponent||'Unknown')}"><span class="chart-value">${m.rating.toFixed(1)}</span><div class="chart-bar ${m.rating>=7?'green':''}" style="--h:${Math.max(2,h)}%"></div><div class="chart-label">${escapeHTML(m.player.split(' ')[0])}</div></div>`;}).join(''):'<div class="empty-state"><strong>No rating history yet</strong><p>Save matches to build your rating history.</p></div>';
     const best=[...all].sort((a,b)=>b.rating-a.rating).slice(0,5);
     $('topPerformances').innerHTML=best.length?best.map(m=>`<div class="top-record"><div><strong>${escapeHTML(m.player)}</strong><small>${dateLabel(m.date)} · ${escapeHTML(m.opponent||'Unknown opponent')}</small></div><div class="top-record-score">${m.rating.toFixed(1)}</div></div>`).join(''):'<div class="empty-state"><p>Top performances will appear here.</p></div>';
   }
-  function exportAllJSON(){S.download('northland-nomads-all-seasons-backup.json',JSON.stringify(S.exportBackup(state),null,2),'application/json');notify('Full JSON backup exported. Keep this file somewhere safe.');}
-  function exportAllCSV(){S.download('northland-nomads-match-library-all-seasons.csv',S.exportLibraryCSV(state.matches),'text/csv;charset=utf-8');notify('Match library CSV exported across every season. For manual season totals, use the JSON backup.');}
+  function exportAllJSON(){S.download('indoor-rating-studio-backup.json',JSON.stringify(S.exportBackup(state),null,2),'application/json');notify('Full JSON backup exported. Keep this file somewhere safe.');}
+  function exportAllCSV(){S.download('indoor-rating-studio-library.csv',S.exportLibraryCSV(state.matches),'text/csv;charset=utf-8');notify('Library CSV exported with every statistic and saved weight.');}
   async function performImport(file) {
     if(!file)return;
-    if(file.size>15*1024*1024){notify('This file is over 15 MB. Select a smaller backup.',true);return;}
+    if(file.size>10*1024*1024){notify('This file is over 10 MB. Select a smaller backup.',true);return;}
     try{
       const parsed=S.importData(await file.text(),file.name);
-      const hasManual=parsed.manualSeasonStats && Object.keys(parsed.manualSeasonStats).length>0;
-      if(!parsed.matches.length && !hasManual){notify('No match or manual season records found in this file.',true);return;}
+      const hasTotals=Object.keys(parsed.manualSeasonStats||{}).length>0;
+      if(!parsed.matches.length && !hasTotals){notify('The backup contains no matches or manually recorded totals.',true);return;}
       const replace=$('importMode').value==='replace';
-      if(replace && !window.confirm(`Replace ${state.matches.length} existing matches AND your manual season totals? Export your full JSON backup first. This will import ${parsed.matches.length} matches.`))return;
+      if(replace && !window.confirm(`Replace your ${state.matches.length} saved matches and manual season totals with the contents of this file? Export a backup first if needed.`))return;
       if(replace){
         state.matches=parsed.matches;
         if(parsed.weights)state.weights=parsed.weights;
         state.draft.id=null;
-        Object.assign(state,S.normalizeSeasonState({matches:state.matches,seasons:parsed.seasons,activeSeasonId:parsed.activeSeasonId,viewSeasonId:parsed.viewSeasonId,manualSeasonStats:parsed.manualSeasonStats}));
-        state.draft.seasonId=state.activeSeasonId;
-      }else{
+        Object.assign(state,S.normalizeSeasonState(parsed));
+      } else {
         const byId=new Map(state.matches.map(m=>[m.id,m]));
-        parsed.matches.forEach(m=>byId.set(m.id,m));state.matches=[...byId.values()];
-        const seasons=[...state.seasons,...(parsed.seasons||[])];
-        const manual=structuredClone(state.manualSeasonStats);
-        Object.entries(parsed.manualSeasonStats||{}).forEach(([season,players])=>{
-          manual[season]??={};
-          Object.entries(players).forEach(([player,stats])=>{manual[season][player]={...(manual[season][player]||{}),...stats};});
-        });
-        Object.assign(state,S.normalizeSeasonState({...state,matches:state.matches,seasons,manualSeasonStats:manual}));
+        parsed.matches.forEach(m=>byId.set(m.id,m));
+        state.matches=[...byId.values()];
+        const manual=state.manualSeasonStats;
+        for(const [year,players] of Object.entries(parsed.manualSeasonStats||{})){
+          manual[year]??={};
+          for(const [player,stats] of Object.entries(players))manual[year][player]={...(manual[year][player]||{}),...stats};
+        }
+        Object.assign(state,S.normalizeSeasonState({...state,seasons:[...state.seasons,...(parsed.seasons||[])]}));
       }
+      hydrateFields();
       state.matches.sort((a,b)=>b.date.localeCompare(a.date));
-      hydrateFields();renderEvents();renderLive();renderSeasonControls();persist();showView('library');
-      notify(`Imported ${parsed.matches.length} matches and ${hasManual?'manual season totals':'season metadata'} from ${parsed.source}.`);
+      renderEvents();renderLive();persist();showView('library');
+      notify(`Imported ${parsed.matches.length===1?'1 match':parsed.matches.length+' matches'}${hasTotals?' and manual totals':''} from ${parsed.source}.`);
     }catch(error){notify('Import failed: '+error.message,true);}
     finally{$('importFile').value='';}
   }
-  document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>showView(btn.dataset.view)));
-  window.RosterView.onChangeSeason=setViewSeason;
-  window.RosterView.onEditSeasonStats=(playerId,seasonId)=>{
-    showView('data');
-    $('manualSeason').value=seasonId;
-    $('manualPlayer').value=playerId;
-    renderManualSeasonEditor();
-    $('manualSeasonPanel').scrollIntoView({behavior:'smooth',block:'start'});
-  };
-  document.querySelectorAll('.season-view-select').forEach(select=>select.addEventListener('change',event=>setViewSeason(event.target.value)));
-  $('matchSeason').addEventListener('change',event=>{state.draft.seasonId=event.target.value;persist();});
-  $('seasonCards').addEventListener('click',event=>{const target=event.target.closest('[data-manage-view-season]');if(target)setViewSeason(target.dataset.manageViewSeason);});
-  $('createNextSeason').addEventListener('click',startNextSeason);
-  $('manualSeason').addEventListener('change',renderManualSeasonEditor);
-  $('manualPlayer').addEventListener('change',renderManualSeasonEditor);
-  $('saveManualSeason').addEventListener('click',saveManualSeason);
-  $('clearManualSeason').addEventListener('click',()=>{
-    const season=$('manualSeason').value,player=$('manualPlayer').value;
-    if(!((state.manualSeasonStats[season]||{})[player]))return;
-    if(!window.confirm('Clear all manual season overrides for this player? Saved match records remain unchanged.'))return;
-    delete state.manualSeasonStats[season][player];
-    if(!Object.keys(state.manualSeasonStats[season]).length)delete state.manualSeasonStats[season];
-    persist();renderManualSeasonEditor();renderSeasonManager();notify('Manual season overrides cleared. Saved match totals are unchanged.');
+  const roster=window.createRoster({
+    state, icon, escapeHTML, persist, notify, openReport, newMatch, dateLabel,
+    choosePlayer(player){
+      // Picking a player for a draft keeps the events and match context in place.
+      const prev=S.playerKey(state.draft.player);
+      if(state.draft.id && prev!==player.id && !window.confirm('Change the player on this saved match? Saving will update the existing record.'))return false;
+      state.draft.player=player.name;
+      state.draft.team='Northland Nomads';
+      if(prev!==player.id){
+        state.draft.position=player.position;
+        state.draft.positionShares=E.cleanPositionShares();
+      }
+      hydrateFields();renderEvents();renderLive();persist();
+      return true;
+    }
   });
+  $('pickPlayer').addEventListener('click',roster.pick);
+  $('matchSeason').addEventListener('change',()=>{readFields();persist();});
+  document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>showView(btn.dataset.view)));
+  $('openGlossary').addEventListener('click',()=>{$('methodSearch').focus();q('.method-glossary').scrollIntoView({block:'start'});});
   $('methodSearch').addEventListener('input',renderMethodology);
   $('methodExpand').addEventListener('click',()=>$('methodGroups').querySelectorAll('details').forEach(d=>d.open=true));
   $('methodCollapse').addEventListener('click',()=>$('methodGroups').querySelectorAll('details').forEach(d=>d.open=false));
   fields.forEach(id=>$(id).addEventListener('input',()=>{
-    readFields();if(id==='minutes'){$('minutes').value=state.draft.minutes;}
+    readFields();if(id==='minutes'&&$('minutes').value!==''){$('minutes').value=state.draft.minutes;}
     renderLive();renderEvents();persist();
   }));
+  $('minutes').addEventListener('blur',()=>$('minutes').value=state.draft.minutes);
   $('mixedPositionPanel').addEventListener('input',event=>{
     const key=event.target.dataset.positionShare;
     if(!key)return;
@@ -570,7 +486,24 @@
     const key=event.target.dataset.positionShare;
     if(key)event.target.value=state.draft.positionShares[key];
   });
-  $('eventTabs').addEventListener('click',event=>{const button=event.target.closest('[data-tab]');if(!button)return;activeGroup=button.dataset.tab;renderEvents();renderLive();});
+  function selectGroup(id,scroll=false) {
+    activeGroup=id;renderEvents();renderLive();
+    q('[data-tab="'+id+'"]').focus({preventScroll:true});
+    if(scroll)q('.event-section').scrollIntoView({block:'start'});
+  }
+  $('breakdownRows').addEventListener('click',e=>{
+    const btn=e.target.closest('[data-group]');
+    if(btn)selectGroup(btn.dataset.group,true);
+  });
+  $('eventTabs').addEventListener('click',e=>{
+    const btn=e.target.closest('[data-tab]');
+    if(btn)selectGroup(btn.dataset.tab);
+  });
+  $('eventTabs').addEventListener('keydown',e=>{
+    const i=E.GROUPS.findIndex(g=>g.id===activeGroup),n=E.GROUPS.length;
+    const next={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[e.key];
+    if(next!==undefined){e.preventDefault();selectGroup(E.GROUPS[next].id);}
+  });
   $('eventGrid').addEventListener('toggle',event=>{if(event.target.id==='extraPassing')advancedPassingOpen=event.target.open;},true);
   $('eventGrid').addEventListener('click',event=>{
     const button=event.target.closest('[data-plus],[data-minus]');if(!button)return;
@@ -599,7 +532,7 @@
   $('weightList').addEventListener('change',event=>{if(event.target.dataset.weight){event.target.value=state.weights[event.target.dataset.weight];renderEvents();}});
   $('resetWeights').addEventListener('click',()=>{state.weights=E.defaultWeights();renderWeights();renderEvents();renderLive();persist();notify('Default weights restored. Saved reports remain unchanged.');});
   $('clearEvents').addEventListener('click',resetEvents);
-  $('newMatch').addEventListener('click',newMatch);$('libraryNew').addEventListener('click',newMatch);
+  $('newMatch').addEventListener('click',()=>newMatch());$('libraryNew').addEventListener('click',()=>newMatch());
   $('saveMatch').addEventListener('click',saveMatch);$('saveMatchTop').addEventListener('click',saveMatch);
   $('previewReport').addEventListener('click',previewMatch);
   $('librarySearch').addEventListener('input',renderLibrary);$('librarySort').addEventListener('change',renderLibrary);
@@ -608,8 +541,8 @@
     const id=btn.dataset.edit||btn.dataset.report||btn.dataset.delete;
     const m=state.matches.find(x=>x.id===id);if(!m)return;
     if(btn.dataset.report){openReport(m);return;}
-    if(btn.dataset.edit){state.draft={...m,positionShares:E.cleanPositionShares(m.positionShares),stats:{...m.stats}};state.weights={...m.weights};hydrateFields();renderEvents();renderLive();persist();showView('studio');notify('Performance loaded for editing.');return;}
-    if(btn.dataset.delete){if(!window.confirm(`Permanently delete ${m.player}'s match vs ${m.opponent||'Unknown'}? Export a backup first if needed.`))return;state.matches=state.matches.filter(x=>x.id!==id);if(state.draft.id===id)state.draft.id=null;persist();renderLibrary();notify('Match deleted.');}
+    if(btn.dataset.edit){revealDetails();state.draft={...m,positionShares:E.cleanPositionShares(m.positionShares),stats:{...m.stats}};state.weights={...m.weights};hydrateFields();renderEvents();renderLive();persist();showView('studio');notify('Performance loaded for editing.');return;}
+    if(btn.dataset.delete){if(!window.confirm(`Permanently delete ${m.player}'s match vs ${m.opponent||'Unknown'}? Export a backup first if needed.`))return;state.matches=state.matches.filter(x=>x.id!==id);if(state.draft.id===id){state.draft.id=null;hydrateFields();}persist();renderLibrary();notify('Match deleted.');}
   });
   $('exportJSON').addEventListener('click',exportAllJSON);$('sideExport').addEventListener('click',exportAllJSON);
   $('exportCSV').addEventListener('click',exportAllCSV);$('libraryExportCSV').addEventListener('click',exportAllCSV);
@@ -621,6 +554,7 @@
   $('reportCSV').addEventListener('click',()=>{if(!reportMatch)return;S.download(reportFilename('csv'),S.exportReportCSV(reportMatch),'text/csv;charset=utf-8');notify('Complete event-by-event report CSV exported.');});
   $('reportJSON').addEventListener('click',()=>{if(!reportMatch)return;S.download(reportFilename('json'),JSON.stringify({type:'indoor-rating-studio-match',version:1,exportedAt:new Date().toISOString(),match:reportMatch},null,2),'application/json');notify('Match JSON exported. You can import this file later.');});
   $('reportPrint').addEventListener('click',()=>window.print());
-  hydrateFields();renderEvents();renderLive();renderSeasonControls();renderLibrary();renderAnalytics();persist();
+  q('.nav-link.selected').setAttribute('aria-current','page');
+  hydrateFields();renderEvents();renderLive();renderLibrary();renderAnalytics();persist();
   if (loaded.migratedWeights) notify(`Updated ${loaded.migratedWeights} legacy default weights to the V3 Beta indoor calibration. Saved match reports were not changed.`);
 })();

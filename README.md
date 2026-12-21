@@ -1,15 +1,44 @@
-Northland Nomads — Player Profile Banner Refinement
+# Indoor Studio · Northland Nomads
 
-Install on GitHub (main branch root):
-Replace index.html, roster.js, roster-redesign.css, and service-worker.js.
-Keep the existing player-photos directory and all other app files unchanged.
+Indoor soccer match tracking, player ratings and reports. This edition uses the original V3 Beta weights, calculation engine, browser storage key and backup formats.
 
-Changes:
-- Simplified profile headers: first-team label, player name, position, birthdate, preferred foot, club, hometown.
-- Matt Sattler hometown: Kansas City. Unknown hometowns display a dash.
-- Removed repeated club text and the local-season-data paragraph from the red card.
-- Portraits anchored precisely to the banner's lower edge (zero CSS bottom gap).
-- Season overview remains full-width.
-- Player Comparison and rating/storage calculations are unchanged.
+## Open the app
 
-Cache-bust asset refs and updated service worker cache name are included.
+Extract the entire ZIP into a folder and open **index.html** in your browser. Keep the folders and files together. All fonts, icons and artwork are included.
+
+## Update an existing installation
+
+1. In your current app, use **Export backup**. Save the JSON file somewhere private. Save any in-progress match first, since a backup contains saved matches and weights.
+2. For GitHub Pages, copy the extracted contents to the existing publishing directory, including **assets**, **player-photos** and **icons**. Keep your existing site address. For desktop use, keep the original folder path if possible.
+3. Reopen the app in the same browser and check **Match library**. A new address or browser starts with separate storage.
+4. If you need to restore records, open **Data & settings** from the gear or mobile menu. Under **Import matches**, select **Merge** and import your JSON backup. This updates matching IDs and keeps unrelated matches. **Replace** overwrites the library after confirmation and can restore the current weights saved in a JSON backup.
+
+Keep match backups off public websites and repositories. Matches stay in browser storage. Devices and different web addresses do not sync. Browser storage for local files can vary.
+
+## Team roster
+
+The Roster tab includes the 15 Northland Nomads players. Filter by position or search by name. Open a profile to see the player’s details, season totals and recent match reports. Select Compare to view two players or two seasons side by side.
+
+**New match** on a profile begins a fresh performance for that player. **Roster** beside Player name in Match Studio fills in the player, team and default role while retaining the events in the current draft. You can still type a name.
+
+Roster totals match saved names regardless of capitalization and spacing. Nicknames like Zava remain separate. To associate a saved match with a roster player, edit that match in Match library, select the player and save the update.
+
+By default a match uses its date’s calendar year. Select a different season for indoor schedules that cross years. Old season IDs are retained. The profile’s **Edit totals** control replaces individual counts for a single season. Clear a value to calculate it from saved matches again. Average ratings only include saved matches. Full JSON backups carry manual season totals. CSV files carry individual matches.
+
+Roster names, positions, supplied birthdates and portraits are static parts of this package. Anyone with access to the published files can see them. Use private hosting to keep the roster private. Match entries and manual totals remain in the local browser.
+
+## Track a match
+
+- Enter player and game details. If you choose mixed positions, the shares must add to 100%.
+- Collapse **Match details** when finished. Tap a category in **Score breakdown** or **Match events**, then type counts or use the plus and minus buttons.
+- Use **Preview report** to review a draft. **Save match** stores the performance and opens a report. Use **New match** for the next game.
+- Open **Match library** to find saved performances. Use **Analytics** for past ratings. The **Methodology** page includes all 40 event definitions and position factors.
+- The moon or sun button switches between light and dark themes.
+
+Full JSON backups and library CSV files can be imported. Single-match JSON reports can also be imported. Individual report CSV files are intended for review. Use **Print / PDF** to open the system print dialog.
+
+## Installation and maintenance
+
+For home-screen installation, serve the app over HTTPS. Load it online once so the service worker can cache the files. After changes to the offline assets, increment the cache name in **service-worker.js**.
+
+The app is plain HTML, CSS and JavaScript. No build step is required. Inter is bundled under the SIL Open Font License in **assets/Inter-OFL.txt**.

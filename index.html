@@ -2,90 +2,156 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light">
-  <meta name="description" content="Northland Nomads team performance hub for match tracking, player profiles, ratings and reports.">
-  <title>Northland Nomads | Team Hub</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Indoor Rating Studio — an offline indoor soccer match rating calculator, full match reports and portable backups.">
+  <title>Indoor Studio · Match ratings</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
-  <meta name="theme-color" content="#080e1c">
+  <meta name="theme-color" content="#0c1915">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Nomads">
+  <meta name="apple-mobile-web-app-title" content="Indoor Studio">
+  <link rel="icon" href="icons/icon-192.webp" sizes="192x192" type="image/webp">
+  <link rel="preload" href="assets/inter-700.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="assets/arena.webp" as="image">
+  <script>try { document.documentElement.classList.toggle('dark',localStorage.getItem('studio-theme')==='dark'); } catch (_) {}</script>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="mobile.css" media="screen and (max-width: 760px)">
   <link rel="stylesheet" href="roster.css">
-  <link rel="stylesheet" href="mobile.css" media="screen and (max-width: 700px)">
-  <link rel="stylesheet" href="roster-redesign.css?v=nomads-profile-22">
-  <link rel="stylesheet" href="team-theme.css?v=nomads-season-17">
-  <link rel="stylesheet" href="comparison.css?v=nomads-transparent-20">
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="Main navigation">
-      <div class="brand team-brand">
-        <div class="team-crest" aria-hidden="true"><span>N</span></div>
-        <div class="team-brand-copy"><strong>NORTHLAND<br>NOMADS</strong><small>TEAM PERFORMANCE · V3 BETA</small></div>
-      </div>
-      <div class="side-label">WORKSPACE</div>
-      <nav class="side-nav">
-        <button class="nav-link selected" data-view="studio" type="button"><span class="nav-icon">◈</span><span>Match center</span><span class="nav-index">01</span></button>
-        <button class="nav-link" data-view="roster" type="button"><span class="nav-icon">♟</span><span>Roster</span><span class="nav-index">02</span></button>
-        <button class="nav-link" data-view="library" type="button"><span class="nav-icon">▤</span><span>Match library</span><span class="nav-index">03</span></button>
-        <button class="nav-link" data-view="analytics" type="button"><span class="nav-icon">▥</span><span>Analytics</span><span class="nav-index">04</span></button>
-        <button class="nav-link" data-view="comparison" type="button"><span class="nav-icon">⇄</span><span>Player comparison</span><span class="nav-index">05</span></button>
-        <button class="nav-link" data-view="data" type="button"><span class="nav-icon">⚙</span><span>Data & settings</span><span class="nav-index">06</span></button>
-        <button class="nav-link" data-view="methodology" type="button"><span class="nav-icon">◧</span><span>Methodology</span><span class="nav-index">07</span></button>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true"><defs>
+  <symbol viewBox="0 0 24 24" id="i-studio"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-library"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M5 5h14M8 2h8m-7 10h6"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-chart"><path d="M4 20v-6M12 20V4m8 16V9" stroke-width="2.6"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-book"><path d="M12 6q-4-3-10-1V19q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-settings"><circle cx="12" cy="12" r="3.4"/><path d="M9 4l.8-2h4.4l.8 2 2 .9 2.1-.8 2.2 3.8-1.6 1.8v4.6l1.6 1.8-2.2 3.8-2.1-.8-2 .9-.8 2H9.8L9 20l-2-.9-2.1.8-2.2-3.8 1.6-1.8V9.7L2.7 7.9l2.2-3.8 2.1.8Z"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-moon"><path d="M20.8 13.5A9 9 0 0 1 10.5 3.1 9 9 0 1 0 20.8 13.5Z"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2V.7M12 23v-1.5M2 12H.7M23 12h-1.5M5 5 3.9 3.9M5 19l-1.1 1.1M19 5l1.1-1.1M19 19l1.1 1.1"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-cloud"><path d="M6 18a5 5 0 0 1-1.5-9.7 7 7 0 0 1 13.5 1 4.4 4.4 0 0 1 .5 8.7"/><path d="m8.5 16 2.5 2.5 5-5.5"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-menu"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-close"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-plus"><path d="M12 4v16M4 12h16" stroke-width="2"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-save"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 3v6h7V3M7 21v-7h10v7"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-shirt"><path d="M8 3a4 4 0 0 0 8 0l6 3-1.4 5-3.1-1v11h-11V10l-3.1 1L2 6z"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-person"><circle cx="12" cy="7" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-edit"><path d="m4.2 15.8-1 5 5-1 12-12a2.83 2.83 0 0 0-4-4zM14 6l4 4"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-ball"><circle cx="12" cy="12" r="10"/><path d="m12 7 4.8 3.45-1.85 5.64h-5.9L7.2 10.45zM12 7V3m4.8 7.45 4-1.3m-5.85 6.94 2.4 3.3m-8.3-3.3-2.4 3.3m.55-8.94-4-1.3M9.5 2.4 12 3.6l2.5-1.2M2.2 10l1.4-.8L4 6.1M20 6l.4 3.2 1.4.8M4.8 18.9l2-.1 2 2.6m6.4 0 2-2.6 2 .1"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-pass"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M5 11c0-4 2-6 6-6M9 2l3 3-3 3M19 13c0 4-2 6-6 6m2 3-3-3 3-3"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-target"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-dribble"><path d="M8 19h9a3 3 0 1 0 0-6H7a4 4 0 0 1 0-8h6M11 2l3 3-3 3"/><circle cx="5" cy="19" r="2.8"/><circle cx="20" cy="5" r="2"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-lost"><path d="m2 6 7 7 5-5 8 9m-7 0h7v-7"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-match"><rect x="4.5" y="4.5" width="15" height="17" rx="2.3"/><rect x="9" y="2" width="6" height="5" rx="1.5" fill="var(--card)"/><path d="M9 12h6m-6 5h4"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-pie"><path d="M10 3a9.3 9.3 0 1 0 11 11H10Z"/><path d="M14 2.5a9.1 9.1 0 0 1 7.5 7.5H14z"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-chevron"><path d="m6 9 6 6 6-6" stroke-width="2"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-info"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.3" stroke-width="2.2"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-reset"><path d="M3 3v6h6m-6 0a9 9 0 1 1 0 6"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-pulse"><path d="M1 12h6l3-9 4 18 3-9h6"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-eye"><path d="M1.5 12s3.6-7 10.5-7 10.5 7 10.5 7-3.6 7-10.5 7-10.5-7-10.5-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-download"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-upload"><path d="M12 15V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-timer"><circle cx="12" cy="13.5" r="8.5"/><path d="M10 2h4m-2 3V2m6 5 1.8-1.8M12 9v5h3"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-shield"><path d="M4 5q5 0 8-3 3 3 8 3v7q0 6-8 10-8-4-8-10Z"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-pitch"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16M2 8h3v8H2m20-8h-3v8h3"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-print"><path d="M6 8V3h12v5m0 9h3V8H3v9h3m0-4h12v8H6zm11-2h1"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-flag"><path d="M5 22V4c5-6 9 5 16-1v10c-7 6-11-5-16 1"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-goal"><path d="M2 19V5h20v14M3 15l9-9m-5 13L20 6m-5 13 6-6M3 9l10 10M7 6l13 13m-5-13 6 6"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-players"><circle cx="9" cy="7" r="3.6"/><path d="M2 21v-1.6A5.4 5.4 0 0 1 7.4 14h3.2a5.4 5.4 0 0 1 5.4 5.4V21m0-17a3.6 3.6 0 0 1 0 6.9m2 3.6a5 5 0 0 1 4 5V21"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-find"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-compare"><rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/><path d="M6.5 16v-4m11 4V9"/></symbol>
+</defs></svg>
+  <header class="topbar">
+    <div class="container bar-inner">
+      <button type="button" class="brand" data-view="studio" aria-label="Indoor Studio home"><img src="icons/icon-192.webp" width="38" height="38" alt="">Indoor Studio</button>
+      <nav id="navigation" aria-label="Main navigation">
+        <button type="button" class="nav-link selected" data-view="studio"><svg class="icon i-studio" aria-hidden="true"><use href="#i-studio"/></svg>Match studio</button>
+        <button type="button" class="nav-link" data-view="roster"><svg class="icon i-players" aria-hidden="true"><use href="#i-players"/></svg>Roster</button>
+        <button type="button" class="nav-link" data-view="library"><svg class="icon i-library" aria-hidden="true"><use href="#i-library"/></svg>Match library</button>
+        <button type="button" class="nav-link" data-view="analytics"><svg class="icon i-chart" aria-hidden="true"><use href="#i-chart"/></svg>Analytics</button>
+        <button type="button" class="nav-link" data-view="methodology"><svg class="icon i-book" aria-hidden="true"><use href="#i-book"/></svg>Methodology</button>
+        <button type="button" class="nav-link nav-data" data-view="data"><svg class="icon i-settings" aria-hidden="true"><use href="#i-settings"/></svg>Data &amp; settings</button>
       </nav>
-      <div class="side-spacer"></div>
-      <div class="sidebar-foot">
-        <div class="offline-pill"><span class="status-dot"></span>TEAM WORKSPACE</div>
-        <div class="sidebar-foot-title">Nomads match archive</div>
-        <p>Records are stored on this device. Export a backup to keep them.</p>
-        <button class="btn btn-secondary btn-full" type="button" id="sideExport">Export backup <span>↗</span></button>
+      <div class="topbar-right">
+        <span class="save-state" role="status" aria-label="Local save status"><svg class="icon i-cloud" aria-hidden="true"><use href="#i-cloud"/></svg><span id="saveState">Saved locally</span></span>
+        <button class="icon-btn" id="theme" type="button" aria-label="Dark mode" aria-pressed="false" title="Toggle theme"><svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
+        <button class="icon-btn settings-btn" data-view="data" type="button" aria-label="Data and settings" title="Data and settings"><svg class="icon i-settings" aria-hidden="true"><use href="#i-settings"/></svg></button>
+        <button class="icon-btn" id="menu" type="button" aria-label="Menu" aria-controls="navigation" aria-expanded="false"><svg class="icon i-menu" aria-hidden="true"><use href="#i-menu"/></svg><svg class="icon i-close" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
-    </aside>
-
-    <div class="main-panel">
-      <header class="topbar">
-        <div class="topbar-left"><span class="topbar-signal"></span> 5 + GK <span class="topbar-divider">/</span> 25-minute halves <span class="topbar-divider">/</span> Unlimited subs</div>
-        <div class="topbar-right"><span id="saveState" class="save-state">● Locally saved</span><div class="avatar">NN</div></div>
-      </header>
-
-      <main>
-        <section id="view-studio" class="view active" aria-label="Match studio">
-          <div class="page-heading"><div><div class="eyebrow">NORTHLAND NOMADS <span class="eyebrow-line"></span> 2026/27</div><h1>Match <em>center.</em></h1><p>Record a performance, review every contribution, and save the match.</p></div><div class="heading-actions"><button type="button" class="btn btn-secondary" id="newMatch">＋ New match</button><button type="button" class="btn btn-primary" id="saveMatchTop">Save match <span>↗</span></button></div></div>
-
-          <section class="score-hero" aria-label="Live performance score">
-            <div class="hero-glow glow-a"></div><div class="hero-glow glow-b"></div>
-            <div class="hero-left"><div class="hero-tag"><span class="live-dot"></span> MATCH PERFORMANCE</div><h2 id="heroName">Player<br><span>performance.</span></h2><div class="hero-info"><span id="heroPosition">MIDFIELDER</span><span class="hero-separator"></span><span id="heroOpponent">ADD YOUR OPPONENT</span></div><div class="hero-bottom"><span class="hero-key">MATCH RATING</span><div class="rating-gradient-bar"><span id="ratingProgressFill"></span></div><div class="hero-scale"><span>3.0</span><span>6.5 BASE</span><span>10.0</span></div></div></div>
-            <div class="hero-right"><div class="rating-dial" id="ratingDial"><div class="rating-core"><span class="dial-label">LIVE RATING</span><span class="dial-number" id="ratingNumber">6.5</span><span class="dial-grade" id="ratingGrade">AVERAGE</span></div></div><div class="dial-change" id="ratingChange">+0.00 from base</div></div>
-          </section>
-
-          <div class="quick-kpis">
-            <div class="mini-kpi"><div class="mini-kpi-icon coral">◎</div><div><div class="mini-kpi-label">GOAL CONTRIBUTIONS</div><strong id="kpiGA">0</strong><span id="kpiGADetail">0 goals · 0 assists</span></div></div>
-            <div class="mini-kpi"><div class="mini-kpi-icon lilac">↗</div><div><div class="mini-kpi-label">PASS COMPLETION</div><strong id="kpiPass">—</strong><span id="kpiPassDetail">No passes logged</span><div class="kpi-progress" aria-hidden="true"><span id="kpiPassFill"></span></div></div></div>
-            <div class="mini-kpi"><div class="mini-kpi-icon coral">◎</div><div><div class="mini-kpi-label">SHOT ACCURACY</div><strong id="kpiShot">—</strong><span id="kpiShotDetail">No shots logged</span><div class="kpi-progress" aria-hidden="true"><span id="kpiShotFill"></span></div></div></div>
-            <div class="mini-kpi"><div class="mini-kpi-icon mint">◉</div><div><div class="mini-kpi-label">DRIBBLE COMPLETION</div><strong id="kpiDribble">—</strong><span id="kpiDribbleDetail">No dribbles logged</span><div class="kpi-progress" aria-hidden="true"><span id="kpiDribbleFill"></span></div></div></div>
-            <div class="mini-kpi"><div class="mini-kpi-icon blue">⌁</div><div><div class="mini-kpi-label">POSSESSION LOST</div><strong id="kpiLost">0</strong><span id="kpiLostDetail">Calculated automatically</span></div></div>
+    </div>
+  </header>
+  <main class="container">
+    <section id="view-studio" class="view active" aria-label="Match studio">
+      <div class="page-heading">
+        <h1>Match studio</h1>
+        <div class="heading-actions">
+          <button type="button" class="btn btn-secondary" id="newMatch"><svg class="icon i-plus" aria-hidden="true"><use href="#i-plus"/></svg><span>New<span class="compact"> match</span></span></button>
+          <button type="button" class="btn btn-primary" id="saveMatchTop"><svg class="icon i-save" aria-hidden="true"><use href="#i-save"/></svg><span>Save<span class="compact"> match</span></span></button>
+        </div>
+      </div>
+      <section class="performance" aria-label="Live performance">
+        <div class="score-hero">
+          <div class="hero-left">
+            <div class="hero-tag"><span></span> Live performance</div>
+            <div class="name-line"><h2 id="heroName">Zava</h2><button id="editPlayer" type="button" title="Edit player" aria-label="Edit player"><svg class="icon i-edit" aria-hidden="true"><use href="#i-edit"/></svg></button></div>
+            <div class="hero-info"><span id="teamLine"><svg class="icon i-shirt" aria-hidden="true"><use href="#i-shirt"/></svg><span id="heroTeam">Northland Nomads</span></span><span><svg class="icon i-person" aria-hidden="true"><use href="#i-person"/></svg><span id="heroPosition">Midfielder</span></span></div>
+            <span id="heroOpponent" hidden></span>
+          </div>
+          <div class="rating-dial" id="ratingDial">
+            <svg viewBox="0 0 180 156" aria-hidden="true" id="gauge"></svg>
+            <div class="rating-core" aria-live="polite" aria-atomic="true">
+              <span class="dial-label">Match rating</span>
+              <strong class="dial-number" id="ratingNumber">6.5</strong>
+              <span class="dial-grade" id="ratingGrade">Average</span>
+            </div>
+          </div>
+        </div>
+        <div class="quick-kpis">
+          <div class="mini-kpi">
+            <div class="mini-kpi-label"><svg class="icon i-ball" aria-hidden="true"><use href="#i-ball"/></svg><span class="kpi-full">Goal contributions</span><span class="kpi-short" title="Goal contributions">G + A</span></div>
+            <div class="kpi-data"><strong id="kpiGA"></strong><span id="kpiGADetail"></span></div>
+          </div>
+          <div class="mini-kpi">
+            <div class="mini-kpi-label"><svg class="icon i-pass" aria-hidden="true"><use href="#i-pass"/></svg><span class="kpi-full">Pass completion</span><span class="kpi-short" title="Pass completion">Pass</span></div>
+            <div class="kpi-data"><strong id="kpiPass"></strong><span id="kpiPassDetail"></span></div><div class="kpi-progress" aria-hidden="true"><span id="kpiPassFill"></span></div>
+          </div>
+          <div class="mini-kpi">
+            <div class="mini-kpi-label"><svg class="icon i-target" aria-hidden="true"><use href="#i-target"/></svg><span class="kpi-full">Shot accuracy</span><span class="kpi-short" title="Shot accuracy">Shot</span></div>
+            <div class="kpi-data"><strong id="kpiShot"></strong><span id="kpiShotDetail"></span></div><div class="kpi-progress" aria-hidden="true"><span id="kpiShotFill"></span></div>
+          </div>
+          <div class="mini-kpi">
+            <div class="mini-kpi-label"><svg class="icon i-dribble" aria-hidden="true"><use href="#i-dribble"/></svg><span class="kpi-full">Dribble success</span><span class="kpi-short" title="Dribble success">Dribble</span></div>
+            <div class="kpi-data"><strong id="kpiDribble"></strong><span id="kpiDribbleDetail"></span></div><div class="kpi-progress" aria-hidden="true"><span id="kpiDribbleFill"></span></div>
+          </div>
+          <div class="mini-kpi">
+            <div class="mini-kpi-label"><svg class="icon i-lost" aria-hidden="true"><use href="#i-lost"/></svg><span class="kpi-full">Possession lost</span><span class="kpi-short" title="Possession lost">Lost</span></div>
+            <div class="kpi-data"><strong id="kpiLost"></strong><span id="kpiLostDetail"></span></div>
           </div>
 
-          <div class="workspace-grid">
-            <div class="workspace-main">
-              <section class="surface match-details"><div class="section-header"><div><div class="section-eyebrow">01 / MATCH DETAILS</div><h3>Match setup</h3></div><span class="header-aside">Your player + game</span></div>
+        </div>
+      </section>
+      <div class="workspace-grid">
+        <div class="workspace-main">
+          <section class="surface match-details">
+            <h3><button id="toggleSetup" aria-controls="setupFields" aria-expanded="true"><svg class="icon i-match" aria-hidden="true"><use href="#i-match"/></svg>Match details <svg class="icon i-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+            <div id="setupFields">
                 <div class="field-grid">
-                  <label class="field"><span>Player name <b>*</b></span><input id="player" maxlength="90" type="text" value="Zava" placeholder="Player name" autocomplete="off"></label>
-                  <label class="field"><span>Team name</span><input id="team" maxlength="90" type="text" value="Northland Nomads" placeholder="Your team" autocomplete="off"></label>
-                  <label class="field"><span>Opponent</span><input id="opponent" maxlength="90" type="text" placeholder="Who did you play?" autocomplete="off"></label>
+                  <div class="field player-control">
+                    <div><label for="player">Player name</label><button id="pickPlayer" type="button" aria-haspopup="dialog" title="Choose a roster player"><svg class="icon i-players" aria-hidden="true"><use href="#i-players"/></svg>Roster</button></div>
+                    <input id="player" maxlength="90" type="text" required value="Zava" placeholder="Player name" autocomplete="off">
+                  </div>
+                  <label class="field"><span>Team</span><input id="team" maxlength="90" type="text" value="Northland Nomads" placeholder="Your team" autocomplete="off"></label>
+                  <label class="field"><span>Opponent</span><input id="opponent" maxlength="90" type="text" placeholder="Opponent" autocomplete="off"></label>
+                  <label class="field season-field"><span>Season</span><select id="matchSeason" aria-label="Match season"></select></label>
                   <label class="field"><span>Match date</span><input id="date" type="date"></label>
-                  <label class="field"><span>Season</span><select id="matchSeason" aria-label="Season for this match"></select></label>
                   <label class="field"><span>Position</span><select id="position"><option value="forward">Forward</option><option value="midfielder" selected>Midfielder</option><option value="defender">Defender</option><option value="keeper">Goalkeeper</option><option value="mixed">Mixed positions</option></select></label>
-                  <label class="field"><span>Minutes played</span><div class="suffix-input"><input id="minutes" type="number" min="0" max="50" step="1" value="25"><span>/ 50</span></div></label>
-                  <label class="field field-span"><span>Result</span><select id="result"><option value="none">Not recorded</option><option value="win">Win</option><option value="draw">Draw</option><option value="loss">Loss</option></select></label>
+                  <label class="field"><span>Minutes played</span><div class="suffix-input"><input inputmode="numeric" id="minutes" type="number" min="0" max="50" step="1" value="25"><span>/ 50</span><i class="minute-track" aria-hidden="true"><i id="minuteFill"></i></i></div></label>
+                  <label class="field field-span"><span>Result</span><select id="result"><option value="none">Select result</option><option value="win">Win</option><option value="draw">Draw</option><option value="loss">Loss</option></select></label>
                 </div>
                 <div id="mixedPositionPanel" class="mixed-position-panel" hidden>
-                  <div class="mixed-position-heading"><div><strong>POSITION SPLIT</strong><p>Allocate the percentage of playing time spent in each position. Total must equal 100%. The blended multipliers estimate the player's role across the match.</p></div><span id="mixedPositionTotal" class="mixed-total">100% allocated</span></div>
+                  <div class="mixed-position-heading"><div><strong>POSITION SPLIT</strong><p>Enter the share of playing time in each position. The total must equal 100%.</p></div><span id="mixedPositionTotal" class="mixed-total">100% allocated</span></div>
                   <div class="mixed-position-grid">
-                    <label class="field"><span>Forward · attack</span><div class="suffix-input"><input type="number" min="0" max="100" step="1" id="split-forward" data-position-share="forward" value="50"><span>%</span></div></label>
+                    <label class="field"><span>Forward</span><div class="suffix-input"><input type="number" min="0" max="100" step="1" id="split-forward" data-position-share="forward" value="50"><span>%</span></div></label>
                     <label class="field"><span>Midfielder</span><div class="suffix-input"><input type="number" min="0" max="100" step="1" id="split-midfielder" data-position-share="midfielder" value="0"><span>%</span></div></label>
                     <label class="field"><span>Defender</span><div class="suffix-input"><input type="number" min="0" max="100" step="1" id="split-defender" data-position-share="defender" value="50"><span>%</span></div></label>
                     <label class="field"><span>Goalkeeper</span><div class="suffix-input"><input type="number" min="0" max="100" step="1" id="split-keeper" data-position-share="keeper" value="0"><span>%</span></div></label>
@@ -93,87 +159,99 @@
                   <div class="mixed-position-track" aria-hidden="true"><span id="splitBar-forward"></span><span id="splitBar-midfielder"></span><span id="splitBar-defender"></span><span id="splitBar-keeper"></span></div>
                   <div id="mixedPositionSummary" class="mixed-position-summary" aria-live="polite"></div>
                 </div>
-                <div class="minutes-track"><div class="minutes-heading"><strong>PLAYTIME PROGRESS</strong><span id="minuteLabel">25 of 50 minutes (50%)</span></div><div class="track"><span id="minuteFill"></span></div></div>
-              </section>
 
-              <section class="surface event-section"><div class="section-header"><div><div class="section-eyebrow">02 / EVENT TRACKING</div><h3>Every action matters<span class="title-point">.</span></h3></div><button type="button" class="btn btn-ghost" id="clearEvents">Reset events ↺</button></div>
-                <p class="section-subtitle">Select a category and use the counters or type values directly. Your rating updates instantly.</p>
-                <div class="event-tabs" id="eventTabs" role="tablist" aria-label="Statistic categories"></div>
-                <div class="event-section-meta"><div><strong id="groupTitle">Attacking</strong><p id="groupSubtitle">Finishing, shooting and chance creation</p></div><div class="group-total" id="groupTotal">+0.00 <span>PTS</span></div></div>
-                <div class="event-grid" id="eventGrid"></div>
-                <div id="completionPanel" class="completion-panel" aria-live="polite"></div>
-                <div class="event-foot"><span>ⓘ</span> Key and long passes are subsets of completed passes. Each shot goes in one category: goal, saved/on-target, ordinary miss, blocked attempt, big miss or exceptional miss. Total possession lost includes inaccurate passes, failed dribbles, unsuccessful touches and dispossessions; count each turnover once.</div>
-              </section>
             </div>
-            <div class="workspace-side">
-              <section class="surface breakdown"><div class="section-header compact"><div><div class="section-eyebrow">LIVE ANALYSIS</div><h3>Score breakdown</h3></div></div><p class="section-subtitle">Contribution to the 6.5 baseline by category.</p><div id="breakdownRows" class="breakdown-rows"></div><div class="breakdown-total"><div><span>NET IMPACT</span><strong id="netImpact">+0.00</strong></div><div><span>RATING</span><strong id="sideRating">6.5</strong></div></div></section>
-              <section class="surface action-panel"><div class="section-eyebrow">03 / FINALIZE</div><h3>Ready to lock it in?</h3><p>Save your match and generate a full event-by-event performance report, including events with zero recorded.</p><button class="btn btn-primary btn-full" id="saveMatch" type="button">Save & view report <span>↗</span></button><button class="btn btn-secondary btn-full" id="previewReport" type="button">Preview all-event report</button><small id="editingNotice">New unsaved performance</small></section>
-              <section class="note-card"><span class="note-star">✳</span><div><strong>Built for the indoor game.</strong><p>5 outfield + keeper, 50-minute matches, unlimited substitutions. Custom weighted scoring — not an official third-party rating.</p></div></section>
+          </section>
+          <section class="surface event-section">
+            <div class="event-head">
+              <div class="section-header"><h3><svg class="icon i-pulse" aria-hidden="true"><use href="#i-pulse"/></svg>Match events</h3>
+                <span class="mini-score"><svg class="icon i-pulse" aria-hidden="true"><use href="#i-pulse"/></svg><strong id="sideRating">6.5</strong></span>
+                <button type="button" class="btn btn-ghost" id="clearEvents"><svg class="icon i-reset" aria-hidden="true"><use href="#i-reset"/></svg>Reset<span> events</span></button>
+              </div>
+              <div class="event-tabs" id="eventTabs" role="tablist" aria-label="Statistic categories"></div>
             </div>
-          </div>
-        </section>
-
-        <section id="view-roster" class="view roster-view" aria-label="Team roster" hidden>
-          <div id="rosterRoot" class="roster-root" aria-live="polite"></div>
-        </section>
-
+            <div class="event-section-meta">
+              <div><strong id="groupTitle">Attacking</strong><p id="groupSubtitle"></p></div>
+              <div class="group-total" id="groupTotal"></div>
+            </div>
+            <div class="event-grid" id="eventGrid" role="tabpanel" aria-label="Event counts"></div>
+            <div id="completionPanel" class="completion-panel" aria-live="polite"></div>
+            <details class="event-foot"><summary><svg class="icon i-info" aria-hidden="true"><use href="#i-info"/></svg>How to count events <svg class="icon i-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+              <p>Use the counters or type a number. Key and long passes also count as completed passes. Record each shot under one outcome only.</p>
+              <p>Inaccurate passes, failed dribbles, unsuccessful touches and dispossessions all count toward possession lost. Enter each turnover once.</p>
+              <button class="text-link" data-view="methodology" id="openGlossary">View the event glossary</button>
+            </details>
+          </section>
+        </div>
+        <div class="workspace-side">
+          <section class="surface breakdown">
+            <div class="section-header"><h3><svg class="icon i-pie" aria-hidden="true"><use href="#i-pie"/></svg>Score breakdown</h3>
+              <button type="button" id="scoreHelp" class="icon-btn" aria-label="About the rating" aria-expanded="false" aria-controls="scoreInfo"><svg class="icon i-info" aria-hidden="true"><use href="#i-info"/></svg></button>
+            </div>
+            <p id="scoreInfo" hidden>Each event adds or subtracts points from a 6.5 base. Your position affects the value of each event. The final rating ranges from 3 to 10.</p>
+            <div id="breakdownRows" class="breakdown-rows"></div>
+            <div class="breakdown-total"><span>Net impact</span><strong id="netImpact">+0.00</strong></div>
+          </section>
+          <section class="surface action-panel">
+            <div class="report-line"><h3><svg class="icon i-book" aria-hidden="true"><use href="#i-book"/></svg>Match report</h3><span id="actionCount"></span></div>
+            <small id="editingNotice">New performance</small>
+            <button class="btn btn-secondary btn-full" id="previewReport" type="button"><svg class="icon i-eye" aria-hidden="true"><use href="#i-eye"/></svg>Preview report</button>
+            <button class="btn btn-primary btn-full" id="saveMatch" type="button"><svg class="icon i-save" aria-hidden="true"><use href="#i-save"/></svg>Save &amp; view report</button>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section id="view-roster" class="view" aria-label="Northland Nomads roster" hidden>
+      <div id="rosterRoot"></div>
+    </section>
         <section id="view-library" class="view" aria-label="Saved match library" hidden>
-          <div class="page-heading"><div><div class="eyebrow">NORTHLAND NOMADS · MATCH ARCHIVE</div><h1>Match <em>library.</em></h1><p>Every performance, saved and ready to review.</p></div><div class="heading-actions"><button class="btn btn-secondary" type="button" id="libraryExportCSV">Export all CSV ↗</button><button class="btn btn-primary" type="button" id="libraryNew">＋ Track a match</button></div></div>
-          <div class="season-view-selector"><label>VIEW SEASON <select class="season-view-select" aria-label="Filter library by season"></select></label><span class="season-view-note" aria-live="polite"></span></div>
+          <div class="page-heading"><div><h1>Match library</h1></div><div class="heading-actions"><button class="btn btn-secondary" type="button" id="libraryExportCSV"><svg class="icon i-download" aria-hidden="true"><use href="#i-download"/></svg><span>Export<span class="compact"> CSV</span></span></button><button class="btn btn-primary" type="button" id="libraryNew"><svg class="icon i-plus" aria-hidden="true"><use href="#i-plus"/></svg><span>New<span class="compact"> match</span></span></button></div></div>
           <div id="libraryStats" class="library-summary"></div>
-          <section class="surface library-panel"><div class="section-header"><div><div class="section-eyebrow">ALL PERFORMANCES</div><h3>Recorded matches</h3></div><span class="header-aside" id="libraryCount">0 matches</span></div><div class="library-toolbar"><label class="field search-field"><span>SEARCH LIBRARY</span><input id="librarySearch" type="search" placeholder="Search players, teams, opponents..."></label><label class="field sort-field"><span>SORT</span><select id="librarySort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="rating">Highest rating</option><option value="player">Player A–Z</option></select></label></div><div id="libraryList" class="library-list"></div></section>
+          <section class="surface library-panel"><div class="section-header"><div><h3>Recorded matches</h3></div><span class="header-aside" id="libraryCount">0 matches</span></div><div class="library-toolbar"><label class="field search-field"><span>Search library</span><input id="librarySearch" type="search" placeholder="Search players, teams, opponents..."></label><label class="field sort-field"><span>Sort by</span><select id="librarySort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="rating">Highest rating</option><option value="player">Player A–Z</option></select></label></div><div id="libraryList" class="library-list"></div></section>
         </section>
 
         <section id="view-analytics" class="view" aria-label="Match analytics" hidden>
-          <div class="page-heading"><div><div class="eyebrow">NORTHLAND NOMADS · SEASON REVIEW</div><h1>Player <em>analytics.</em></h1><p>Spot trends across your recorded matches.</p></div></div>
-          <div class="season-view-selector"><label>VIEW SEASON <select class="season-view-select" aria-label="Filter analytics by season"></select></label><span class="season-view-note" aria-live="polite"></span></div>
+          <div class="page-heading"><div><h1>Player analytics</h1></div></div>
           <div id="analyticsKpis" class="analytics-kpis"></div>
-          <div class="analytics-grid"><section class="surface analytics-chart"><div class="section-header"><div><div class="section-eyebrow">RATING HISTORY</div><h3>Recent performances</h3></div><span class="header-aside">Last 12 matches</span></div><div id="ratingChart" class="rating-chart"></div></section><section class="surface analytics-recent"><div class="section-header"><div><div class="section-eyebrow">FORM GUIDE</div><h3>Top performances</h3></div></div><div id="topPerformances"></div></section></div>
+          <div class="analytics-grid"><section class="surface analytics-chart"><div class="section-header"><div><h3>Recent performances</h3></div><span class="header-aside">Last 12 matches</span></div><div id="ratingChart" class="rating-chart"></div></section><section class="surface analytics-recent"><div class="section-header"><div><h3>Top performances</h3></div></div><div id="topPerformances"></div></section></div>
           <p class="small-footnote">Analysis is based on the saved matches currently in this browser. Import a backup to bring back exported history.</p>
         </section>
 
         <section id="view-data" class="view" aria-label="Data management and settings" hidden>
-          <div class="page-heading"><div><div class="eyebrow">NORTHLAND NOMADS · TEAM SETTINGS</div><h1>Data & <em>settings.</em></h1><p>Keep the records, make the formula yours.</p></div></div>
-          <section class="surface season-manager" id="seasonManagement"><div class="section-header"><div><div class="section-eyebrow">SEASON ARCHIVES</div><h3>Season management</h3></div><button class="btn btn-primary" id="createNextSeason" type="button">Start next season ↗</button></div><p class="section-subtitle">Your archived matches and player totals stay intact when you start a new season. The current season begins with empty statistics.</p><div id="seasonCards" class="season-cards"></div></section>
-          <section class="surface manual-season-panel" id="manualSeasonPanel"><div class="section-header"><div><div class="section-eyebrow">HISTORICAL STATISTICS</div><h3>Enter season totals</h3></div></div><p class="section-subtitle">Enter totals you know for a player without creating artificial match ratings. Leave a field blank to use saved-match totals; entering 0 explicitly overrides that statistic. Average ratings still come only from individually saved matches.</p><div class="manual-season-pickers"><label class="field"><span>SEASON</span><select id="manualSeason"></select></label><label class="field"><span>PLAYER</span><select id="manualPlayer"></select></label></div><div id="manualSeasonFields"></div><div class="manual-season-actions"><button class="btn btn-primary" type="button" id="saveManualSeason">Save season totals</button><button class="btn btn-secondary" type="button" id="clearManualSeason">Clear manual overrides</button><span id="manualSeasonStatus" role="status"></span></div></section>
-          <div class="data-grid"><section class="surface data-card"><div class="data-icon mint">↗</div><div class="section-eyebrow">PORTABLE BACKUPS</div><h3>Export your data.</h3><p>Download a complete JSON backup for importing later, or a spreadsheet-ready CSV with every tracked event.</p><button id="exportJSON" class="btn btn-primary btn-full" type="button">Export complete JSON backup ↗</button><button id="exportCSV" class="btn btn-secondary btn-full" type="button">Export library CSV ↗</button><small>Includes all matches, season assignments, archived seasons, manual season totals, and rating weights.</small></section>
-          <section class="surface data-card"><div class="data-icon lilac">↙</div><div class="section-eyebrow">RESTORE YOUR HISTORY</div><h3>Import performances.</h3><p>Restore a team JSON backup or a library CSV previously exported by this app.</p><label class="field"><span>IMPORT MODE</span><select id="importMode"><option value="merge">Merge matches (recommended)</option><option value="replace">Replace entire match library</option></select></label><button id="importButton" class="btn btn-primary btn-full" type="button">Choose JSON / CSV to import ↗</button><input type="file" accept=".json,.csv,application/json,text/csv" id="importFile" hidden><small>Merge keeps existing data and combines seasons. Replace overwrites existing matches and manual season totals after confirmation.</small></section></div>
-          <section class="surface weights-panel"><div class="section-header"><div><div class="section-eyebrow">RATING ENGINE</div><h3>Customize the weights<span class="title-point">.</span></h3></div><button id="resetWeights" class="btn btn-secondary" type="button">Restore defaults ↺</button></div><p class="section-subtitle">V3 Beta MASL-informed baseline: most original weights remain proportionally scaled by 0.63636×. Shooting uses the agreed indoor values (goal +0.70, ordinary miss −0.025, blocked attempt 0.00). Position multipliers still apply. Previously saved matches keep their saved weights.</p><div class="weight-header"><span>EVENT</span><span>POINT VALUE</span></div><div id="weightList"></div><div class="settings-note">Rating = 6.5 + sum(event count × event weight × position multiplier), limited to 3.0–10.0. MASL provides scoring frequency benchmarks, not passing/dribbling weights or official player-rating points. These proportional values are a customizable starting model, not MASL or SofaScore ratings.</div></section>
-          <section class="surface data-warning"><div><h3>Storage information</h3><p>For local files opened with <code>file://</code>, browser storage behavior can vary. The app saves locally when permitted, but JSON exports are your portable backup. Use the same browser and file location when reopening.</p></div><span id="storageIndicator" class="storage-tag">Checking browser storage</span></section>
-        </section>
-
-        <section id="view-comparison" class="view" aria-label="Player and season comparison" hidden>
-          <div class="page-heading"><div><div class="eyebrow">NORTHLAND NOMADS <span class="eyebrow-line"></span> PLAYER ANALYTICS</div><h1>Player <em>comparison.</em></h1><p>Compare teammates or review a player's development across different seasons.</p></div></div>
-          <div id="comparisonRoot" class="comparison-root" aria-live="polite"></div>
+          <div class="page-heading"><div><h1>Data &amp; settings</h1></div></div>
+          <div class="data-grid"><section class="surface data-card"><div class="data-icon"><svg class="icon i-download" aria-hidden="true"><use href="#i-download"/></svg></div><h3>Export data</h3><p>Download a complete JSON backup for importing later, or a spreadsheet-ready CSV with every tracked event.</p><button id="exportJSON" class="btn btn-primary btn-full" type="button">Export JSON backup</button><button id="exportCSV" class="btn btn-secondary btn-full" type="button">Export library CSV</button><small>Includes all tracked event counts (even zero), match ratings and event weights.</small></section>
+          <section class="surface data-card"><div class="data-icon"><svg class="icon i-upload" aria-hidden="true"><use href="#i-upload"/></svg></div><h3>Import matches</h3><p>Restore a JSON backup or a library CSV previously exported by this app.</p><label class="field"><span>Import mode</span><select id="importMode"><option value="merge">Merge matches (recommended)</option><option value="replace">Replace entire match library</option></select></label><button id="importButton" class="btn btn-primary btn-full" type="button">Choose JSON or CSV</button><input type="file" accept=".json,.csv,application/json,text/csv" id="importFile" hidden><small>Merge updates matching records. Replace overwrites saved matches and manual totals after confirmation.</small></section></div>
+          <section class="surface weights-panel"><div class="section-header"><div><h3>Rating weights</h3></div><button id="resetWeights" class="btn btn-secondary" type="button"><svg class="icon i-reset" aria-hidden="true"><use href="#i-reset"/></svg>Restore defaults</button></div><p class="section-subtitle">Edit the points awarded for each action before position adjustments. Saved reports retain their original weights.</p><div class="weight-header"><span>EVENT</span><span>POINT VALUE</span></div><div id="weightList"></div><div class="settings-note">Start at 6.5 and add each event’s count multiplied by its weight and position factor. Scores are capped at 3.0 and 10.0. These values come from the Studio model.</div></section>
+          <section class="surface data-warning"><div><h3>Storage information</h3><p>Matches stay in this browser on this device. Local file storage can vary by browser. Export a JSON backup before changing browsers, locations or devices.</p></div><span id="storageIndicator" class="storage-tag">Checking browser storage</span></section>
         </section>
 
         <section id="view-methodology" class="view" aria-label="Rating methodology and event glossary" hidden>
-          <div class="page-heading method-page-heading"><div><div class="eyebrow">NORTHLAND NOMADS <span class="eyebrow-line"></span> RATING FRAMEWORK</div><h1><em>Method</em>ology.</h1><p>How the rating works, where its weights came from, and exactly how to record every event.</p></div><span class="method-count-pill">40 tracked events · 5 categories</span></div>
+          <div class="page-heading method-page-heading"><div><h1>Methodology</h1></div><span class="method-count-pill">40 events · 5 categories</span></div>
           <section class="method-overview" aria-label="How weights were established">
-            <div class="method-overview-copy"><span class="section-eyebrow">01 / WEIGHT DEVELOPMENT</span><h2>Built for arena soccer.</h2><p>The Northland Nomads rating framework starts from an independently chosen event-weight model. The original outdoor-style goal benchmark was <strong>+1.10</strong>; we selected <strong>+0.70</strong> for this 5+GK format. That gives a <strong>0.63636× multiplier</strong> (a 36.36% reduction), applied to most original event weights to preserve their relative priorities.</p><p>For V3 Beta, the shooting events were then adjusted separately: goals <strong>+0.70</strong>, saved/on-target shots <strong>+0.075</strong>, regular misses <strong>−0.025</strong>, blocked attempts <strong>0</strong>, big misses <strong>−0.230</strong>, and exceptional misses <strong>−0.300</strong>. Position factors still affect each category; mixed-role performances use a playing-time-weighted average.</p></div>
-            <div class="method-reference-card"><span class="method-reference-label">MASL REFERENCE · 2025–26</span><strong>11.98</strong><span class="method-reference-unit">goals per match · both teams</span><div class="method-reference-separator"></div><div class="method-reference-stats"><div><strong>1,150</strong><span>regular-season goals</span></div><div><strong>96</strong><span>regular-season matches</span></div></div><p>MASL figures help check arena scoring frequency. The league does <strong>not</strong> publish the individual rating weights used here, and public MASL tracking does not cover this entire 40-event glossary.</p><a href="https://digitalshift-assets.sfo2.cdn.digitaloceanspaces.com/pw/52a4447e-3bb2-40af-b051-2d68f227347e/f-f4ff4441-85aa-40ac-a334-3db4bdea1c36/MASL%20STAT%20PACK%20419.pdf" target="_blank" rel="noopener noreferrer">Official MASL statistics ↗</a><a href="https://www.maslsoccer.com/news/around-the-league-awards-season" target="_blank" rel="noopener noreferrer">MASL analytics context ↗</a></div>
+            <div class="method-overview-copy"><h2>Built for arena soccer.</h2><p>The indoor model adjusts the value of a goal from <strong>+1.10</strong> outdoors to <strong>+0.70</strong> for five field players and a goalkeeper. That gives a <strong>0.63636× multiplier</strong> (a 36.36% reduction), applied to most original event weights to preserve their relative priorities.</p><p>V3 Beta assigns separate values to shooting outcomes. Goals earn <strong>+0.70</strong>, saved/on-target shots <strong>+0.075</strong>, regular misses <strong>−0.025</strong>, blocked attempts <strong>0</strong>, big misses <strong>−0.230</strong>, and exceptional misses <strong>−0.300</strong>. Position factors apply to each category. Mixed roles use a playing-time-weighted average.</p></div>
+            <div class="method-reference-card"><span class="method-reference-label">MASL REFERENCE · 2025–26</span><strong>11.98</strong><span class="method-reference-unit">goals per match · both teams</span><div class="method-reference-separator"></div><div class="method-reference-stats"><div><strong>1,150</strong><span>regular-season goals</span></div><div><strong>96</strong><span>regular-season matches</span></div></div><p>MASL figures help check arena scoring frequency. This app sets its own weights for all 40 events.</p><a href="https://digitalshift-assets.sfo2.cdn.digitaloceanspaces.com/pw/52a4447e-3bb2-40af-b051-2d68f227347e/f-f4ff4441-85aa-40ac-a334-3db4bdea1c36/MASL%20STAT%20PACK%20419.pdf" target="_blank" rel="noopener noreferrer">Official MASL statistics</a><a href="https://www.maslsoccer.com/news/around-the-league-awards-season" target="_blank" rel="noopener noreferrer">MASL analytics context</a></div>
           </section>
           <div class="method-triad"><div class="method-fact"><span>BASE RATING</span><strong>6.5</strong><small>Before tracked events</small></div><div class="method-fact"><span>INDOOR MULTIPLIER</span><strong>0.636×</strong><small>Starting proportional scale</small></div><div class="method-fact"><span>RATING RANGE</span><strong>3–10</strong><small>Final result is capped</small></div></div>
-          <section class="surface method-formula"><div class="section-header"><div><div class="section-eyebrow">02 / SCORING FORMULA</div><h3>How the score is calculated</h3></div></div><div class="formula-display">6.5 + Σ (event count × event weight × position factor)</div><p>Points are summed for every recorded event, adjusted by the player's position (or weighted mix of positions), then limited to 3.0–10.0 and displayed to one decimal place. Minutes played are tracked but <strong>do not automatically normalize rating points</strong>. Score contributions can stack for distinct accomplishments, such as a completed pass that is also an assist. The same turnover or shot attempt must not be entered twice as different outcomes.</p><div id="methodFactorGrid" class="factor-grid"></div><p class="method-small-note">These position factors are design choices, not published MASL position ratings. The columns describe action types, not the five display categories: passes retain the original passing multiplier, dribbles the attacking multiplier, and ball-control errors the original discipline multiplier. For mixed roles, enter percentages totaling 100%; each event factor is a time-weighted average of the listed positions. Because individual events are not tagged by position, the blended factor is an estimate. A saved report retains its original weights; the event glossary below shows the <strong>current editable weights</strong> for new calculations.</p></section>
-          <section class="method-glossary" aria-label="Definitions of every tracked event"><div class="section-header method-glossary-heading"><div><div class="section-eyebrow">03 / COMPLETE EVENT GLOSSARY</div><h3>Every statistic, defined<span class="title-point">.</span></h3><p class="section-subtitle">Select a group to see what each metric means, when to count it, and what to avoid.</p></div><span id="methodMatches" class="method-count-pill">40 definitions</span></div><div class="method-toolbar"><label class="field"><span>FIND AN EVENT</span><input type="search" id="methodSearch" placeholder="Search goals, dispossessed, tackles…" autocomplete="off"></label><div class="method-toolbar-buttons"><button type="button" class="btn btn-secondary" id="methodExpand">Expand all</button><button type="button" class="btn btn-secondary" id="methodCollapse">Collapse all</button></div></div><div id="methodGroups" class="method-groups"></div></section>
-          <section class="surface method-kpis"><div class="section-header"><div><div class="section-eyebrow">04 / AUTOMATIC METRICS</div><h3>What the dashboard calculates</h3></div></div><div class="derived-grid" id="methodDerived"></div></section>
-          <div class="method-disclaimer"><span>ⓘ</span><p><strong>Model status: V3 Beta.</strong> This is an independent, adjustable, MASL-informed arena soccer model, not an official MASL, SofaScore or FotMob match rating. MASL uses 60-minute stop-clock matches; this application targets 50-minute recreational matches. Recalibrate with complete local observations before treating ratings as validated comparisons.</p></div>
+          <section class="surface method-formula"><div class="section-header"><div><h3>How the score is calculated</h3></div></div><div class="formula-display">6.5 + Σ (event count × event weight × position factor)</div><p>Points are summed for every recorded event, adjusted by the player's position (or weighted mix of positions), then limited to 3.0–10.0 and displayed to one decimal place. Minutes played are tracked but <strong>do not automatically normalize rating points</strong>. Score contributions can stack for distinct accomplishments, such as a completed pass that is also an assist. The same turnover or shot attempt must not be entered twice as different outcomes.</p><div id="methodFactorGrid" class="factor-grid"></div><p class="method-small-note">The Studio model sets these factors. For mixed roles, enter percentages totaling 100%. Each category factor is the time-weighted average of the listed positions. Because individual events are not tagged by position, the blended factor is an estimate. Each saved report retains its original weights. The event glossary below shows the <strong>current editable weights</strong> for new calculations.</p></section>
+          <section class="method-glossary" aria-label="Definitions of every tracked event"><div class="section-header method-glossary-heading"><div><h3>Event glossary</h3><p class="section-subtitle">Select a group to see what each metric means, when to count it, and what to avoid.</p></div><span id="methodMatches" class="method-count-pill">40 definitions</span></div><div class="method-toolbar"><label class="field"><span>Find an event</span><input type="search" id="methodSearch" placeholder="Search goals, dispossessed, tackles…" autocomplete="off"></label><div class="method-toolbar-buttons"><button type="button" class="btn btn-secondary" id="methodExpand">Expand all</button><button type="button" class="btn btn-secondary" id="methodCollapse">Collapse all</button></div></div><div id="methodGroups" class="method-groups"></div></section>
+          <section class="surface method-kpis"><div class="section-header"><div><h3>What the dashboard calculates</h3></div></div><div class="derived-grid" id="methodDerived"></div></section>
+          <div class="method-disclaimer"><span><svg class="icon i-info" aria-hidden="true"><use href="#i-info"/></svg></span><p><strong>V3 Beta.</strong> This independent model is designed for 50-minute recreational matches. MASL uses 60-minute stop-clock matches. Use local match data to calibrate the weights before comparing players.</p></div>
         </section>
-      </main>
-      <footer class="app-footer"><span>NORTHLAND NOMADS <span>· SEASON ARCHIVES</span></span><span>TEAM PERFORMANCE <i>✳</i> LOCAL DATA</span></footer>
-    </div>
-  </div>
 
+  </main>
+  <footer class="container app-footer">
+    <span><svg class="icon i-pitch" aria-hidden="true"><use href="#i-pitch"/></svg> 5 + GK <b>·</b> 25-minute halves <b>·</b> Unlimited subs</span>
+    <button class="btn btn-ghost" type="button" id="sideExport"><svg class="icon i-download" aria-hidden="true"><use href="#i-download"/></svg>Export backup</button>
+  </footer>
+  <dialog id="squadDialog" class="squad-dialog" aria-labelledby="squadTitle"></dialog>
   <div id="reportModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="reportHeading">
-    <div class="report-window"><div class="report-toolbar no-print"><div><span class="section-eyebrow">MATCH REPORT</span><strong id="reportHeading">Team match report</strong></div><div class="report-tools"><button id="reportJSON" class="btn btn-secondary" type="button">JSON ↗</button><button id="reportCSV" class="btn btn-secondary" type="button">CSV ↗</button><button id="reportPrint" class="btn btn-primary" type="button">Print / PDF ↗</button><button id="reportClose" class="close-btn" type="button" aria-label="Close report">×</button></div></div><div id="reportBody" class="report-body"></div></div>
+    <div class="report-window"><div class="report-toolbar no-print"><div><strong id="reportHeading">Match report</strong></div><div class="report-tools"><button id="reportJSON" class="btn btn-secondary" type="button">JSON</button><button id="reportCSV" class="btn btn-secondary" type="button">CSV</button><button id="reportPrint" class="btn btn-primary" type="button"><svg class="icon i-print" aria-hidden="true"><use href="#i-print"/></svg>Print / PDF</button><button id="reportClose" class="close-btn" type="button" aria-label="Close report"><svg class="icon i-close" aria-hidden="true"><use href="#i-close"/></svg></button></div></div><div id="reportBody" class="report-body"></div></div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="ratings.js"></script>
-  <script src="storage.js?v=nomads-season-17"></script>
-  <script src="roster.js?v=nomads-profile-22"></script>
-  <script src="script.js?v=nomads-compare-18"></script>
-  <script src="comparison.js?v=nomads-transparent-20"></script>
+  <script src="storage.js"></script>
+  <script src="roster.js"></script>
+  <script src="script.js"></script>
   <script src="pwa.js" defer></script>
-  <script src="mobile-nav.js" defer></script>
 </body>
 </html>

@@ -1,9 +1,7 @@
-/* Indoor Rating Studio V3 Beta — local Northland Nomads roster.
-   Seeded profile details are public app content. Season totals are calculated only
-   from matches stored locally on THIS device, never from other visitors.
-   No changes to the event engine, weights or saved-match data format. */
-(function (global) {
-  'use strict';
+'use strict';
+/* Team directory from the Northland Nomads roster. No remote player or match data. */
+window.createRoster = function createRoster({state,icon,escapeHTML:esc,persist,notify,openReport,newMatch,choosePlayer,dateLabel}){
+  const E=window.RatingEngine, S=window.RatingStorage;
   const playerPhotos = Object.freeze({
     'matt-sattler': 'matt-sattler',
     'john-paris': 'john-paris'
@@ -25,140 +23,247 @@
     {name:'Joe Reina',position:'mixed',birthdate:null},
     {name:'Jackson Williams',position:'mixed',birthdate:null}
   ].map((p,i)=>({ ...p,id:p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),index:i,foot:'Right', photo:playerPhotos[p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')]||null }));
-  const palette = [
-    ['#8f7bfa','#55dac6'], ['#62b5ff','#a28cff'], ['#f085a9','#aa8eff'],
-    ['#40c9b9','#65acff'], ['#b08bff','#ff94a7'], ['#66c5fd','#49d6bd']
-  ];
-  const root=document.getElementById('rosterRoot');
-  if(!root)return;
-  const clean=value=>String(value==null?'':value).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
-  const getInitials=name=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
-  const canonical=name=>String(name||'').trim().toLowerCase().replace(/\s+/g,' ');
-  const posLabel={mixed:'Mixed positions',defender:'Defender',forward:'Forward',midfielder:'Midfielder',keeper:'Goalkeeper'};
-  const sum=(matches,key)=>matches.reduce((acc,m)=>acc+(Number(m?.stats?.[key])||0),0);
-  const number=(n)=>Number(n||0).toLocaleString('en-US');
-  let allMatches=[];
-  let seasonId='2027';
-  let seasons=[];
-  let manualSeasonStats={};
-  let selectedId=null;
-  let search='';
-  let role='all';
-  function matchesFor(player){return allMatches.filter(m=>canonical(m.player)===canonical(player.name) && m.seasonId===seasonId);}
-  function snapshot(player){
-    const games=matchesFor(player);
-    const manual=(manualSeasonStats[seasonId]||{})[player.id] || {};
-    const sumKey=key=>Object.prototype.hasOwnProperty.call(manual,key)?manual[key]:sum(games,key);
-    const goals=sumKey('goals'),assists=sumKey('assists');
-    const passes=sumKey('passGood'), passAttempts=passes+sumKey('passBad');
-    const dribbles=sumKey('dribbleWon'), dribbleAttempts=dribbles+sumKey('dribbleLost');
-    const shotsOn=goals+sumKey('shotsOn');
-    const shotAttempts=shotsOn+sumKey('shotsOff')+sumKey('shotBlocked')+sumKey('bigMisses')+sumKey('exceptionalMiss');
-    const rating=games.length?games.reduce((total,m)=>total+(Number(m.rating)||0),0)/games.length:null;
-    const percentage=(won,total)=>total?Math.round(won/total*100)+'%':'—';
-    return {
-      games,manual,allEvents:Object.fromEntries(global.RatingEngine.EVENTS.map(ev=>[ev.key,sumKey(ev.key)])),
-      apps:Object.prototype.hasOwnProperty.call(manual,'appearances')?manual.appearances:games.length,
-      goals,assists,rating,recordedGames:games.length,
-      minutes:Object.prototype.hasOwnProperty.call(manual,'minutes')?manual.minutes:games.reduce((t,m)=>t+(Number(m.minutes)||0),0),
-      passes,passAttempts,passPct:percentage(passes,passAttempts),
-      dribbles,dribbleAttempts,dribblePct:percentage(dribbles,dribbleAttempts),
-      shotsOn,shotAttempts,shotPct:percentage(shotsOn,shotAttempts),
-      tackles:sumKey('tackles'),interceptions:sumKey('intercepts'),blocks:sumKey('blocks'),
-      recoveries:sumKey('recoveries'),keyPasses:sumKey('keyPass'),
-      turnovers:sumKey('passBad')+sumKey('dribbleLost')+sumKey('posLost')+sumKey('badTouch')
-    };
+  const root=document.getElementById('rosterRoot'), dialog=document.getElementById('squadDialog');
+  const roles={mixed:'Mixed',forward:'Forward',defender:'Defender',keeper:'Goalkeeper',midfielder:'Midfielder'};
+  const team='Northland Nomads';
+  const byId=id=>players.find(p=>p.id===id);
+  const initials=p=>p.name.split(' ').map(x=>x.charAt(0)).join('').slice(0,2);
+  const fmt=v=>Number(v).toLocaleString('en-US');
+  const percent=(made,total)=>total?Math.round(100*made/total)+'%':'—';
+  const yearNow=Number(S.TODAY().slice(0,4));
+  const years=()=>[...new Set([String(yearNow-1),String(yearNow),String(yearNow+1),...state.seasons.map(s=>s.id),...state.matches.map(m=>m.seasonId),...Object.keys(state.manualSeasonStats)])].filter(S.validSeason).sort().reverse();
+  const yearOptions=chosen=>[...new Set([...years(),S.validSeason(chosen)])].filter(Boolean).sort().reverse().map(y=>`<option value="${y}" ${chosen===y?'selected':''}>${y}</option>`).join('');
+  let filter='all', query='', current=null, period='', pair=['matt-sattler','john-paris'],compareYears=['',''],per50=false;
+  function avatar(p,large=false){
+    const img=p.photo?`<img src="player-photos/${p.photo}${large?'':'-thumb'}.png" alt="" decoding="async">`:esc(initials(p));
+    return `<span class="squad-avatar ${p.photo?'with-photo':''} tone-${p.index%5} ${large?'portrait':''}" aria-hidden="true">${img}</span>`;
   }
-  const seasonOptions=()=>seasons.map(s=>`<option value="${clean(s.id)}" ${s.id===seasonId?'selected':''}>${clean(s.name)}${s.archived?' · Archive':''}</option>`).join('');
-  const seasonControl=()=>`<label class="roster-season-control">SEASON <select data-roster-season aria-label="Roster season">${seasonOptions()}</select></label>`;
-  function avatar(player,large=false){
-    const [colorA,colorB]=palette[player.index%palette.length];
-    const photo=player.photo;
-    const content=photo
-      ? `<img src="player-photos/${photo}${large?'':'-thumb'}.png" alt="" loading="${large?'eager':'lazy'}" decoding="async" width="${large?'720':'256'}" height="${large?'850':'256'}">`
-      : `<span>${clean(getInitials(player.name))}</span>`;
-    return `<span class="roster-avatar${large?' roster-avatar-large':''}${photo?' has-photo':''}" style="--roster-a:${colorA};--roster-b:${colorB}" aria-hidden="true">${content}</span>`;
+  function matchAvatar(name){
+    const player=byId(S.playerKey(name));
+    return player?avatar(player):`<div class="record-avatar">${esc((name||'P').slice(0,2).toUpperCase())}</div>`;
   }
-  function kpi(label,value,detail,accent='purple'){
-    return `<div class="roster-kpi roster-accent-${accent}"><span>${clean(label)}</span><strong>${clean(value)}</strong><small>${clean(detail)}</small></div>`;
-  }
-  function renderIndex(){
-    // A name-only squad directory. Performance data is shown inside player profiles.
-    const ordered=players.slice();
-    const visible=ordered.filter(p=>(role==='all'||p.position===role)&&canonical(p.name).includes(canonical(search)));
-    function playerRow(player){
-      return `<button type="button" class="roster-name-row" data-roster-player="${player.id}" aria-label="View ${clean(player.name)} profile">
-        ${avatar(player)}
-        <span class="roster-name-identity"><strong>${clean(player.name)}</strong><small>${clean(posLabel[player.position])}</small></span>
-        <span class="roster-name-arrow" aria-hidden="true">›</span>
-      </button>`;
+  const options=year=>`<option value="" ${year?'':'selected'}>All seasons</option>${yearOptions(year)}`;
+  function snapshot(player,year){
+    // Each manual value supersedes only its own event in its own season.
+    const games=state.matches.filter(m=>S.playerKey(m.player)===player.id&&(!year||m.seasonId===year)).sort((a,b)=>b.date.localeCompare(a.date));
+    const empty=()=>({appearances:0,minutes:0,...E.defaultStats()});
+    const perYear=new Map(),manual=new Set();
+    for(const game of games){
+      if(!perYear.has(game.seasonId))perYear.set(game.seasonId,empty());
+      const bucket=perYear.get(game.seasonId);
+      bucket.appearances++;
+      bucket.minutes+=game.minutes;
+      for(const {key} of E.EVENTS)bucket[key]+=game.stats[key];
     }
-    root.innerHTML=`
-      <header class="la-roster-banner">
-        <div class="la-roster-banner-copy"><div class="la-roster-team">Northland Nomads</div><h1>Roster</h1><p>${clean(seasonId)} Indoor Season</p></div>
-        <div class="la-roster-diagonals" aria-hidden="true"><i></i><i></i></div>
-        <div class="la-roster-mark" aria-hidden="true"><i></i><i></i></div>
-      </header>
-      <section class="la-roster-body" aria-label="Northland Nomads player directory">
-        <div class="roster-controls">
-          ${seasonControl()}
-          <div class="roster-filter" role="group" aria-label="Filter players by position">${[['all','All Players'],['mixed','Mixed'],['forward','FWD'],['defender','DEF']].map(([key,label])=>`<button class="roster-filter-btn${role===key?' active':''}" type="button" data-roster-filter="${key}" aria-pressed="${role===key}">${label}</button>`).join('')}</div>
-          <label class="roster-search"><span aria-hidden="true">⌕</span><input id="rosterSearch" type="search" placeholder="Search roster..." autocomplete="off" value="${clean(search)}" aria-label="Search team roster"></label>
-        </div>
-        <div class="roster-name-grid">${visible.map(playerRow).join('')}${visible.length?'':'<div class="roster-no-results">No players match your search or selected position.</div>'}</div>
-      </section>`;
-    const input=document.getElementById('rosterSearch');
-    if(input){input.addEventListener('input',e=>{const caret=e.target.selectionStart;search=e.target.value;renderIndex();const next=document.getElementById('rosterSearch');next.focus();try{next.setSelectionRange(caret,caret)}catch(_){}});}
+    for(const [season,records] of Object.entries(state.manualSeasonStats)){
+      if((year&&season!==year)||!records[player.id])continue;
+      if(!perYear.has(season))perYear.set(season,empty());
+      for(const [key,val] of Object.entries(records[player.id])){
+        manual.add(key);perYear.get(season)[key]=val;
+      }
+    }
+    const totals=empty();
+    for(const bucket of perYear.values())for(const key of S.manualKeys)totals[key]+=bucket[key];
+    const t=totals;
+    t.rating=games.length?(games.reduce((sum,m)=>sum+m.rating,0)/games.length).toFixed(1):'—';
+    t.onTarget=t.goals+t.shotsOn;
+    t.shots=t.onTarget+t.shotBlocked+t.shotsOff+t.bigMisses+t.exceptionalMiss;
+    t.shotPct=percent(t.onTarget,t.shots);
+    t.passPct=percent(t.passGood,t.passGood+t.passBad);
+    t.dribblePct=percent(t.dribbleWon,t.dribbleWon+t.dribbleLost);
+    t.lost=t.passBad+t.dribbleLost+t.badTouch+t.posLost;
+    t.duelPct=percent(t.duelsWon,t.duelsWon+t.duelsLost);
+    t.ga=t.goals+t.assists;
+    return {games,totals,manual};
   }
-  function statPanel(title,rows,subtitle){
-    return `<section class="roster-stat-panel"><div class="roster-stat-panel-heading"><h3>${clean(title)}</h3>${subtitle?`<small>${clean(subtitle)}</small>`:''}</div><div class="roster-stat-rows">${rows.map(([name,value])=>`<div class="roster-stat-row"><span>${clean(name)}</span><strong>${clean(value)}</strong></div>`).join('')}</div></section>`;
+  const seasonSelect=()=>`<select id="rosterYear" aria-label="Roster season">${options(period)}</select>`;
+  const searchBox=(id,label,value='')=>`<label class="squad-search">${icon('find')}<input type="search" aria-label="${label}" placeholder="${label}" id="${id}" autocomplete="off" value="${esc(value)}"></label>`;
+  function card(p,picking){
+    const selected=picking&&S.playerKey(state.draft.player)===p.id;
+    return `<button type="button" class="squad-row ${selected?'chosen':''}" data-${picking?'pick':'player'}="${p.id}" aria-label="${picking?'Choose':'View'} ${esc(p.name)}${picking?'':' profile'}">
+      ${avatar(p)}<span class="squad-identity"><strong>${esc(p.name)}</strong><small>${roles[p.position]}</small></span>
+      ${selected?'<span class="chosen-label">Selected</span>':icon('chevron')}
+    </button>`;
   }
-  function renderProfile(player){
-    const stats=snapshot(player);
-    const dates=stats.games.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6);
-    const [colorA,colorB]=palette[player.index%palette.length];
-    const latest=dates.length?`<section class="roster-recent"><div class="roster-stat-panel-heading"><h3>Recent performances</h3><small>Saved matches on this device</small></div>${dates.map(match=>`<div class="roster-recent-row"><div><strong>vs ${clean(match.opponent||'Opponent not recorded')}</strong><span>${clean(match.date)} · ${number(match.minutes)} min</span></div><div class="roster-recent-rating">${Number(match.rating).toFixed(1)}</div></div>`).join('')}</section>`:'<div class="roster-empty-records">No match performances have been saved for this player yet. Their season statistics will update when matches are recorded under this name.</div>';
-    root.innerHTML=`
-      <div class="roster-profile-top"><button type="button" class="roster-back" data-roster-back><span aria-hidden="true">←</span> Back to roster</button>${seasonControl()}<span class="roster-profile-top-meta">ROSTER <span> / </span> PLAYER PROFILE</span></div>
-      <div class="roster-profile-layout">
-        <div class="roster-profile-hero" style="--roster-a:${colorA};--roster-b:${colorB}">
-          <div class="roster-portrait">${avatar(player,true)}</div>
-          <div class="roster-profile-hero-kicker">FIRST TEAM <span>·</span> PLAYER PROFILE</div>
-          <div class="roster-profile-identity"><div class="roster-profile-name">${clean(player.name)}</div>
-            <div class="roster-hero-info"><div><span>Position</span><strong>${clean(posLabel[player.position])}</strong></div><div><span>Birthdate</span><strong>${clean(player.birthdate||'—')}</strong></div><div><span>Preferred foot</span><strong>${clean(player.foot)}</strong></div><div><span>Club</span><strong>Northland Nomads</strong></div><div><span>Hometown</span><strong>${clean(player.hometown||'—')}</strong></div></div></div>
-        </div>
-        <div class="roster-profile-main"><div class="roster-profile-title"><div><div class="eyebrow">PLAYER PERFORMANCE <span class="eyebrow-line"></span> ${clean(seasonId)} SEASON</div><h2>Season overview</h2><p>${clean(posLabel[player.position])} · ${stats.apps} ${stats.apps===1?'appearance':'appearances'} · ${stats.recordedGames} rated matches</p></div><button type="button" class="btn btn-secondary" data-season-edit-player="${clean(player.id)}">Edit season statistics</button></div>
-          <div class="roster-profile-kpis">${kpi('Appearances',stats.apps,'Recorded matches','purple')}${kpi('Goals',stats.goals,'Total scored','coral')}${kpi('Assists',stats.assists,'Total created','mint')}${kpi('Average rating',stats.rating===null?'—':stats.rating.toFixed(1),'Recorded matches only','blue')}</div>
-          <div class="roster-stats-section"><h3>Player statistics<span>.</span></h3><p>Saved-match totals, with any manually entered season totals taking precedence.</p></div>
-          <div class="roster-profile-stats-grid">
-          ${statPanel('Attack',[['Goals',stats.goals],['Assists',stats.assists],['Shots on target',stats.shotsOn],['Shot accuracy',stats.shotPct]])}
-          ${statPanel('Possession',[['Passes completed',number(stats.passes)],['Pass completion',stats.passPct],['Dribbles completed',number(stats.dribbles)],['Dribble completion',stats.dribblePct],['Possession lost',number(stats.turnovers)]])}
-          ${statPanel('Defending',[['Successful tackles',number(stats.tackles)],['Interceptions',number(stats.interceptions)],['Blocked shots',number(stats.blocks)],['Ball recoveries',number(stats.recoveries)]])}
-          ${statPanel('Playing time',[['Appearances',stats.apps],['Minutes played',number(stats.minutes)],['Average rating',stats.rating===null?'—':stats.rating.toFixed(1)],['Key passes',number(stats.keyPasses)]])}
+  function renderList(picking=false){
+    const area=picking?dialog:root;
+    const term=(picking?area.querySelector('#pickSearch').value:query).trim().toLowerCase().replace(/\s+/g,' ');
+    const list=players.filter(p=>(picking||filter==='all'||filter===p.position)&&p.name.toLowerCase().includes(term));
+    area.querySelector('.squad-list').innerHTML=list.map(p=>card(p,picking)).join('')||`<div class="no-players">No matching players. <button class="text-link" type="button" data-clear>Clear filters</button></div>`;
+    if(!picking)root.querySelector('#squadCount').textContent=`${list.length} player${list.length===1?'':'s'}`;
+  }
+  function directory(){
+    current=null;
+    root.innerHTML=`<div class="page-heading"><h1>Roster</h1><button type="button" class="btn btn-primary" data-compare>${icon('compare')}Compare players</button></div>
+      <section class="squad-banner">
+        <div class="squad-copy"><div class="hero-tag">${icon('shirt')}First team</div><h2>${team}</h2>
+        <div class="squad-meta">${icon('players')}${players.length} players<span></span>${icon('pitch')}<span class="indoor-label">Indoor soccer</span></div></div>
+        <div class="squad-art" aria-hidden="true">${avatar(players[0],true)}${avatar(players[4],true)}</div>
+      </section>
+      <section class="surface squad-directory" aria-label="Players">
+        <div class="squad-toolbar">
+          <div class="squad-filter" role="group" aria-label="Filter by position">
+            ${[['all','All players'],['mixed','Mixed'],['forward','Forwards'],['defender','Defenders']].map(([id,title])=>`<button type="button" data-role="${id}" aria-pressed="${filter===id}">${title}</button>`).join('')}
           </div>
-          <details class="roster-all-events"><summary>View all 40 season statistics</summary><div class="roster-all-event-grid">${global.RatingEngine.GROUPS.map(g=>`<div class="roster-all-event-group"><h4>${clean(g.title)}</h4>${g.events.map(([key,label])=>`<div><span>${clean(label)}${Object.prototype.hasOwnProperty.call(stats.manual,key)?' <small>Manual</small>':''}</span><strong>${number(stats.allEvents[key])}</strong></div>`).join('')}</div>`).join('')}</div></details>
-          ${latest}
+          ${searchBox('rosterSearch','Search players',query)}
         </div>
+        <span id="squadCount" role="status" class="visually-hidden"></span>
+        <div class="squad-list"></div>
+      </section>`;
+    renderList();
+  }
+  const backButton=()=>`<button class="btn btn-ghost squad-back" data-back type="button">${icon('chevron')}Roster</button>`;
+  const kpi=(label,value,sub)=>`<div><span>${label}</span><strong>${value}</strong><small>${sub}</small></div>`;
+  const groups=[
+    ['Attacking','target',[['goals','Goals'],['assists','Assists'],['shots','Total shots'],['onTarget','Shots on target'],['shotPct','Shot accuracy']]],
+    ['Possession','pass',[['passGood','Passes completed'],['passPct','Pass completion'],['keyPass','Key passes'],['dribblePct','Dribble success'],['lost','Possession lost']]],
+    ['Defending','shield',[['tackles','Successful tackles'],['intercepts','Interceptions'],['blocks','Blocked shots'],['recoveries','Ball recoveries'],['duelPct','Duel success']]]
+  ];
+  const statValue=(snap,k)=>{
+    const v=snap.totals[k];
+    return `${snap.manual.has(k)?'<small class="manual-note">Manual</small>':''}${typeof v==='number'?fmt(v):v}`;
+  };
+  const details=(g,rows)=>`<details class="squad-details"><summary>${icon('chevron')}${esc(g.title)}<small>${g.events.length} events</small></summary>${rows}</details>`;
+  const statRow=(s,k,name)=>`<div class="squad-stat"><span>${esc(name)}</span><strong>${statValue(s,k)}</strong></div>`;
+  function profile(p){
+    current=p;
+    const data=snapshot(p,period),t=data.totals;
+    const recent=data.games.slice(0,6).map(m=>`<button class="squad-game" data-game="${esc(m.id)}" type="button"><span><strong>${m.opponent?'vs '+esc(m.opponent):'Opponent unknown'}</strong><small>${esc(dateLabel(m.date))} · ${m.minutes} min</small></span><span class="record-rating ${m.rating<6?'low':''}">${m.rating.toFixed(1)}</span>${icon('chevron')}</button>`).join('');
+    const info=[['Position',p.position==='mixed'?'Mixed positions':roles[p.position]],['Preferred foot',p.foot],['Birthdate',p.birthdate||'—'],['Club',team],['Hometown',p.hometown||'—']];
+    root.innerHTML=`<div class="page-heading profile-top">${backButton()}<div class="heading-actions"><button type="button" class="btn btn-secondary" data-compare>${icon('compare')}Compare</button>
+      <button type="button" class="btn btn-primary" data-start>${icon('plus')}New match</button></div></div>
+      <section class="squad-banner player-banner" aria-label="Player profile">
+        <div class="player-image">${avatar(p,true)}</div>
+        <div class="squad-copy"><h1>${esc(p.name)}</h1>
+          <dl>${info.map(([key,val])=>`<div><dt>${key}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>
+        </div>
+      </section>
+      <div class="section-header season-head"><h3>${icon('chart')}Performance</h3>${seasonSelect()}</div>
+      <section class="surface squad-kpis" aria-label="Player totals">
+        ${kpi('Average rating',t.rating,`${data.games.length} rated ${data.games.length===1?'match':'matches'}`)}
+        ${kpi('Appearances',fmt(t.appearances),`${fmt(t.minutes)} minutes`)}
+        ${kpi('Goals',fmt(t.goals),`${fmt(t.shots)} ${t.shots===1?'shot':'shots'}`)}
+        ${kpi('Assists',fmt(t.assists),`${fmt(t.keyPass)} key ${t.keyPass===1?'pass':'passes'}`)}
+      </section>
+      ${data.manual.size?'<p class="small-footnote">Includes manual season totals. Ratings use saved matches only.</p>':''}
+      <div class="squad-panels">${groups.map(([title,ico,rows])=>`<section class="surface"><h3>${icon(ico)}${title}</h3>${rows.map(([k,l])=>statRow(data,k,l)).join('')}</section>`).join('')}</div>
+      <div class="squad-bottom">
+        <section class="surface"><div class="section-header"><h3>All ${E.EVENTS.length} events</h3><button class="btn btn-ghost" type="button" data-edit-totals>${icon('edit')}Edit totals</button></div>
+          ${E.GROUPS.map(g=>details(g,g.events.map(([k,l])=>statRow(data,k,l)).join(''))).join('')}
+        </section>
+        <section class="surface"><div class="section-header"><h3>Recent matches</h3></div>
+          ${recent||`<div class="squad-empty">${icon('pitch')}<p>No saved matches ${period?'for '+esc(period):'yet'}.</p><button class="text-link" type="button" data-start>Track a match</button></div>`}
+        </section>
       </div>`;
   }
-  root.addEventListener('change',event=>{if(event.target.matches('[data-roster-season]') && global.RosterView.onChangeSeason)global.RosterView.onChangeSeason(event.target.value);});
-  root.addEventListener('click',event=>{
-    const edit=event.target.closest('[data-season-edit-player]');
-    if(edit){if(global.RosterView.onEditSeasonStats)global.RosterView.onEditSeasonStats(edit.dataset.seasonEditPlayer,seasonId);return;}
-    const selected=event.target.closest('[data-roster-player]');
-    if(selected){selectedId=selected.dataset.rosterPlayer;const player=players.find(p=>p.id===selectedId);if(player){renderProfile(player);window.scrollTo({top:0,behavior:'instant'});}return;}
-    const filter=event.target.closest('[data-roster-filter]');
-    if(filter){role=filter.dataset.rosterFilter;renderIndex();return;}
-    if(event.target.closest('[data-roster-back]')){selectedId=null;renderIndex();window.scrollTo({top:0,behavior:'instant'});}
-  });
-  global.RosterView={
-    players,
-    render(matches, selectedSeason, manual, catalog){
-      allMatches=Array.isArray(matches)?matches:[];
-      if(selectedSeason)seasonId=String(selectedSeason);
-      manualSeasonStats=manual||{};
-      seasons=Array.isArray(catalog)?catalog:[];
-      const player=players.find(p=>p.id===selectedId);if(player)renderProfile(player);else renderIndex();
+  function compare(){
+    const stats=pair.map((id,i)=>snapshot(byId(id),compareYears[i]));
+    const card=(id,i)=>{
+      const p=byId(id),side=i?'Right':'Left';
+      return `<div class="compare-pick"><div class="compare-line">${avatar(p)}<div>
+        <select aria-label="${side} player" data-compare-player="${i}">${players.map(pl=>`<option value="${pl.id}" ${pl.id===id?'selected':''}>${esc(pl.name)}</option>`).join('')}</select>
+        <select aria-label="${side} season" data-compare-year="${i}">${options(compareYears[i])}</select></div></div></div>`;
+    };
+    function row(key,label){
+      const values=stats.map(s=>{
+        const v=s.totals[key];
+        if(typeof v!=='number')return v;
+        if(!per50||['minutes','appearances'].includes(key))return fmt(v);
+        return s.totals.minutes?(50*v/s.totals.minutes).toFixed(2):'—';
+      });
+      return `<div class="compare-row"><strong>${values[0]}</strong><span>${esc(label)}</span><strong>${values[1]}</strong></div>`;
     }
-  };
-})(window);
+    const summary=[['rating','Average rating'],['appearances','Appearances'],['minutes','Minutes'],['goals','Goals'],['assists','Assists'],['ga','Goal contributions'],['shotPct','Shot accuracy'],['passPct','Pass completion'],['dribblePct','Dribble success'],['lost','Possession lost'],['duelPct','Duel success']];
+    root.innerHTML=`<div class="page-heading profile-top">${backButton()}<div class="squad-filter" aria-label="Event units" role="group">
+        <button data-unit="total" aria-pressed="${!per50}">Totals</button><button data-unit="rate" aria-pressed="${per50}">Per 50 min</button></div></div>
+      <h1 class="compare-heading">Compare players</h1>
+      <section class="surface compare-sheet">
+        <div class="compare-players">${pair.map(card).join('')}</div>
+        <div class="compare-names"><strong>${esc(byId(pair[0]).name)}</strong><span>vs</span><strong>${esc(byId(pair[1]).name)}</strong></div>
+        ${summary.map(([k,l])=>row(k,l)).join('')}
+        ${E.GROUPS.map(g=>details(g,g.events.map(([k,l])=>row(k,l)).join(''))).join('')}
+        <p class="small-footnote">Ratings use saved matches. ${stats.some(x=>x.manual.size)?'These totals include manual entries. ':''}${per50?'Event counts are shown per 50 minutes. ':''}A dash means there isn’t enough data.</p>
+      </section>`;
+  }
+  const dialogTitle=text=>`<div class="dialog-head"><h3 id="squadTitle">${text}</h3><button type="button" class="icon-btn" data-dismiss aria-label="Close">${icon('close')}</button></div>`;
+  function pick(){
+    dialog.className='squad-dialog player-picker';
+    dialog.innerHTML=`${dialogTitle('Choose a player')}${searchBox('pickSearch','Search roster')}<div class="squad-list"></div>`;
+    renderList(true);dialog.showModal();
+  }
+  function editTotals(year){
+    const values=state.manualSeasonStats[year]?.[current.id]||{};
+    const input=(k,label)=>`<label class="total-field"><span>${esc(label)}</span>
+      <input name="${k}" type="number" min="0" max="999999" step="1" inputmode="numeric" placeholder="Auto" value="${values[k]??''}"></label>`;
+    dialog.className='squad-dialog edit-totals';
+    dialog.innerHTML=`${dialogTitle('Edit season totals')}
+      <div class="edit-context"><strong>${esc(current.name)}</strong><select id="editYear" aria-label="Season to edit">${yearOptions(year)}</select></div>
+      <p>Each value replaces that season’s match total. Leave a field blank to calculate it from saved matches.</p>
+      <form id="totalsForm">
+        <div class="edit-inputs">${input('appearances','Appearances')}${input('minutes','Minutes played')}
+          ${E.GROUPS.map(g=>`<h4>${esc(g.title)}</h4>${g.events.map(([k,l])=>input(k,l)).join('')}`).join('')}
+        </div>
+        <div class="edit-actions"><button class="btn btn-secondary" data-dismiss type="button">Cancel</button><button class="btn btn-primary" type="submit">${icon('save')}Save totals</button></div>
+      </form>`;
+    if(!dialog.open)dialog.showModal();
+  }
+  dialog.addEventListener('submit',event=>{
+    event.preventDefault();
+    const y=dialog.querySelector('#editYear').value, values={};
+    for(const [key,value] of new FormData(event.target))if(value!=='')values[key]=Number(value);
+    const all=state.manualSeasonStats;
+    if(Object.keys(values).length){all[y]??={};all[y][current.id]=values;}
+    else if(all[y]){delete all[y][current.id];if(!Object.keys(all[y]).length)delete all[y];}
+    Object.assign(state,S.normalizeSeasonState(state));
+    const saved=persist();dialog.close();period=y;profile(current);
+    if(saved)notify(`Updated ${y} totals for ${current.name}.`);
+    else notify('Browser storage is unavailable. Export a JSON backup to keep these totals.',true);
+  });
+  dialog.addEventListener('change',event=>{
+    if(event.target.id==='editYear'){
+      const form=dialog.querySelector('form');
+      if(Array.from(form.querySelectorAll('input')).some(el=>el.value!==el.defaultValue)&&!window.confirm('Discard unsaved totals and change seasons?')){
+        event.target.value=event.target.querySelector('[selected]').value;return;
+      }
+      editTotals(event.target.value);
+    }
+  });
+  dialog.addEventListener('input',e=>{if(e.target.id==='pickSearch')renderList(true);});
+  dialog.addEventListener('click',e=>{
+    const btn=e.target.closest('button');if(!btn)return;
+    if(btn.hasAttribute('data-dismiss'))dialog.close();
+    else if(btn.hasAttribute('data-clear')){dialog.querySelector('#pickSearch').value='';renderList(true);}
+    else if(btn.dataset.pick&&choosePlayer(byId(btn.dataset.pick)))dialog.close();
+  });
+  root.addEventListener('input',e=>{if(e.target.id==='rosterSearch'){query=e.target.value;renderList();}});
+  root.addEventListener('change',e=>{
+    const el=e.target;
+    if(el.id==='rosterYear'){period=el.value;profile(current);root.querySelector('#rosterYear').focus({preventScroll:true});}
+    if(el.hasAttribute('data-compare-player')){pair[Number(el.dataset.comparePlayer)]=el.value;compare();}
+    if(el.hasAttribute('data-compare-year')){compareYears[Number(el.dataset.compareYear)]=el.value;compare();}
+  });
+  root.addEventListener('click',e=>{
+    const btn=e.target.closest('button');if(!btn)return;
+    const d=btn.dataset;
+    if(d.role){
+      filter=d.role;
+      root.querySelectorAll('[data-role]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.role===filter)));
+      renderList();return;
+    }
+    if('clear' in d){filter='all';query='';directory();return;}
+    if('start' in d){newMatch(current,period);return;}
+    if('editTotals' in d){editTotals(period||state.activeSeasonId);return;}
+    if('game' in d){const match=state.matches.find(m=>m.id===d.game);if(match)openReport(match);return;}
+    if('unit' in d){per50=d.unit==='rate';compare();return;}
+    if('compare' in d){
+      if(current){
+        pair=[current.id,current.id==='john-paris'?'matt-sattler':'john-paris'];compareYears=[period,period];
+      }
+      compare();
+    }else if('back' in d){directory();}
+    else if(d.player){period='';profile(byId(d.player));}
+    else return;
+    window.scrollTo(0,0);
+  });
+  return {open:directory,pick,yearOptions,matchAvatar};
+};
