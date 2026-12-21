@@ -1,18 +1,18 @@
 // Indoor Rating Studio V3 Beta: static offline assets only.
 // Bump CACHE_NAME when changing the app's offline asset set.
-const CACHE_NAME = 'indoor-studio-v3-sessions-20261221-1';
+const CACHE_NAME = 'indoor-studio-v3-sessions-20261221-2';
 const APP_FILES = [
   './',
   './index.html',
   './style.css',
   './mobile.css',
   './ratings.js',
-  './storage.js',
-  './script.js',
+  './storage.js?v=sessions-1',
+  './script.js?v=sessions-1',
   './pwa.js',
   './manifest.webmanifest',
   './roster.css',
-  './roster.js',
+  './roster.js?v=sessions-1',
   './icons/icon-180.webp',
   './icons/icon-192.webp',
   './icons/icon-512.webp',
@@ -33,7 +33,7 @@ const APP_FILES = [
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(APP_FILES.map(file => new URL(file, self.registration.scope)));
+    await cache.addAll(APP_FILES.map(file => new Request(new URL(file, self.registration.scope), {cache:'reload'})));
     await self.skipWaiting();
   })());
 });
@@ -56,7 +56,8 @@ self.addEventListener('fetch', event => {
   // Network first: when online, pick up new GitHub Pages uploads; use saved assets offline.
   event.respondWith((async () => {
     try {
-      const response = await fetch(event.request);
+      const refresh = ['document','script','style'].includes(event.request.destination);
+      const response = await fetch(event.request, refresh ? {cache:'no-cache'} : {});
       if (response.ok) {
         const cache = await caches.open(CACHE_NAME);
         await cache.put(event.request, response.clone());
