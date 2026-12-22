@@ -7,6 +7,8 @@
   const q = (selector, root=document) => root.querySelector(selector);
   const loaded = S.load();
   const state = loaded.state;
+  const recoveryNeeded = !loaded.available;
+  const hasRecoveryData = typeof loaded.recoveryData === 'string';
   const today = S.TODAY();
   const escapeHTML = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const nfmt = (value, digits=2) => (value >= 0 ? '+' : '') + Number(value).toFixed(digits);
@@ -70,12 +72,12 @@
   function persist() {
     const okay = S.save(state);
     const label=$('saveState');
-    label.textContent=okay?'Saved locally':'Export backup';
-    label.parentNode.title=okay?'Saved locally on this device':'Storage unavailable. Export a backup.';
+    label.textContent=okay?'Saved locally':recoveryNeeded?'Saving paused':'Export backup';
+    label.parentNode.title=okay?'Saved locally on this device':recoveryNeeded?'Saved data could not be fully read. Saving is paused to protect it.':'Storage unavailable. Export a backup.';
     label.parentElement.classList.toggle('warn',!okay);
-    $('storageIndicator').textContent=okay?'Browser storage available':'Browser storage unavailable';
+    $('storageIndicator').textContent=okay?'Browser storage available':recoveryNeeded?'Saving paused to protect data':'Browser storage unavailable';
     $('storageIndicator').classList.toggle('warn',!okay);
-    if(!okay && !storageWarningShown) {storageWarningShown=true;notify('This browser may not allow local-file storage. Export JSON to avoid losing your records.',true);}
+    if(!okay && !storageWarningShown) {storageWarningShown=true;notify(recoveryNeeded?'Saved data could not be fully read. Saving is paused to protect it.':'This browser may not allow local-file storage. Export JSON to avoid losing your records.',true);}
     return okay;
   }
   function hydrateFields() {
@@ -349,7 +351,8 @@
     if(index>=0) state.matches[index]=match;else state.matches.unshift(match);
     state.draft.id=match.id;
     Object.assign(state,S.normalizeSeasonState(state));
-    hydrateFields();persist();openReport(match);notify(index>=0?'Match updated and report ready.':'Match saved and report ready.');
+    hydrateFields();const saved=persist();openReport(match);
+    notify(saved?(index>=0?'Match updated and report ready.':'Match saved and report ready.'):'Report ready, but not saved locally. Export the match JSON or a backup before closing.',!saved);
   }
   function previewMatch() {
     readFields();
@@ -442,8 +445,8 @@
       }
       hydrateFields();
       state.matches.sort((a,b)=>b.date.localeCompare(a.date));
-      renderEvents();renderLive();persist();showView('library');
-      notify(`Imported ${parsed.matches.length===1?'1 match':parsed.matches.length+' matches'}${hasTotals?' and manual totals':''} from ${parsed.source}.`);
+      renderEvents();renderLive();const saved=persist();showView('library');
+      notify(`Imported ${parsed.matches.length===1?'1 match':parsed.matches.length+' matches'}${hasTotals?' and manual totals':''} from ${parsed.source}.${saved?'':' Not saved locally; export a backup before closing.'}`,!saved);
     }catch(error){notify('Import failed: '+error.message,true);}
     finally{$('importFile').value='';}
   }
@@ -544,6 +547,19 @@
     if(btn.dataset.edit){revealDetails();state.draft={...m,positionShares:E.cleanPositionShares(m.positionShares),stats:{...m.stats}};state.weights={...m.weights};hydrateFields();renderEvents();renderLive();persist();showView('studio');notify('Performance loaded for editing.');return;}
     if(btn.dataset.delete){if(!window.confirm(`Permanently delete ${m.player}'s match vs ${m.opponent||'Unknown'}? Export a backup first if needed.`))return;state.matches=state.matches.filter(x=>x.id!==id);if(state.draft.id===id){state.draft.id=null;hydrateFields();}persist();renderLibrary();notify('Match deleted.');}
   });
+  if(recoveryNeeded){
+    $('storageRecovery').hidden=false;
+    $('storageRecoveryMessage').textContent=hasRecoveryData
+      ? (loaded.rejected ? `${loaded.rejected} saved match(es) could not be read. Other readable matches are shown. ` : 'Saved records could not be read. ')+'The original data has not been overwritten. Download it for recovery; new changes must be exported separately before closing.'
+      : 'Browser storage could not be read. Saving is paused. Reload to retry, or export any new work before closing.';
+    $('downloadRecovery').hidden=!hasRecoveryData;
+    $('downloadRecovery').addEventListener('click',()=>{
+      if(hasRecoveryData){
+        S.download('indoor-studio-original-storage.txt',loaded.recoveryData,'text/plain;charset=utf-8');
+        notify('Original saved data exported. Keep it somewhere private.');
+      }
+    });
+  }
   $('exportJSON').addEventListener('click',exportAllJSON);$('sideExport').addEventListener('click',exportAllJSON);
   $('exportCSV').addEventListener('click',exportAllCSV);$('libraryExportCSV').addEventListener('click',exportAllCSV);
   $('importButton').addEventListener('click',()=>$('importFile').click());

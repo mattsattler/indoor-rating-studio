@@ -81,6 +81,11 @@
     </div>
   </header>
   <main class="container">
+    <section id="storageRecovery" class="surface no-print" role="alert" hidden style="margin-bottom:var(--gap)">
+      <h3 class="warn">Saved data needs attention</h3>
+      <p id="storageRecoveryMessage" class="small-footnote"></p>
+      <button id="downloadRecovery" class="btn btn-secondary" type="button" hidden>Download original saved data</button>
+    </section>
     <section id="view-studio" class="view active" aria-label="Match studio">
       <div class="page-heading">
         <h1>Match studio</h1>
@@ -249,9 +254,9 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="ratings.js"></script>
-  <script src="storage.js?v=sessions-1"></script>
+  <script src="storage.js?v=storage-safety-1"></script>
   <script src="roster.js?v=roster-privacy-1"></script>
-  <script src="script.js?v=sessions-1"></script>
+  <script src="script.js?v=storage-safety-1"></script>
   <script src="pwa.js" defer></script>
 </body>
 </html>

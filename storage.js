@@ -122,21 +122,42 @@
     return { weights: current, changed };
   }
   function emptyState() { return { matches: [], draft: null, weights: E.defaultWeights(), ...normalizeSeasonState({matches:[]}) }; }
+  // A failed read must never turn the fallback state into a destructive write.
+  // Keep the original data untouched until a subsequent load succeeds.
+  let writeBlocked = false;
   function load() {
     const blank = emptyState();
+    let raw = null;
     try {
-      const raw = global.localStorage.getItem(KEY);
-      if (!raw) return { state: blank, available: true };
+      raw = global.localStorage.getItem(KEY);
+      if (raw === null) {
+        writeBlocked = false;
+        return { state: blank, available: true };
+      }
       const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') throw new Error('Stored file is invalid');
-      const matches = Array.isArray(parsed.matches) ? parsed.matches.map(normalizeMatch) : [];
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.matches)) {
+        throw new Error('Stored file is invalid');
+      }
+      const matches = [];
+      let rejected = 0;
+      for (const item of parsed.matches) {
+        try { matches.push(normalizeMatch(item)); }
+        catch (_) { rejected++; }
+      }
       const migrated = migrateLegacyDefaultWeights(parsed.weights || blank.weights);
-      return { state: { matches, draft: parsed.draft || null, weights: migrated.weights, ...normalizeSeasonState({...parsed,matches}) }, available: true, migratedWeights: migrated.changed };
+      const state = { matches, draft: parsed.draft || null, weights: migrated.weights, ...normalizeSeasonState({...parsed,matches}) };
+      writeBlocked = rejected > 0;
+      if (writeBlocked) {
+        return { state, available: false, recoveryData: raw, rejected, reason: 'Some saved matches could not be read' };
+      }
+      return { state, available: true, migratedWeights: migrated.changed };
     } catch (error) {
-      return { state: blank, available: false, reason: error.message };
+      writeBlocked = true;
+      return { state: blank, available: false, recoveryData: raw, reason: error.message };
     }
   }
   function save(state) {
+    if (writeBlocked) return false;
     try { global.localStorage.setItem(KEY, JSON.stringify(state)); return true; }
     catch (_) { return false; }
   }

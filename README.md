@@ -15,6 +15,8 @@ Extract the entire ZIP into a folder and open **index.html** in your browser. Ke
 
 Keep match backups off public websites and repositories. Matches stay in browser storage. Devices and different web addresses do not sync. Browser storage for local files can vary.
 
+If stored records cannot be read, the app pauses local saving instead of overwriting them. It shows readable matches when possible and offers **Download original saved data** for recovery. Keep that file private. Export any new work separately before closing the app; do not clear browser storage.
+
 ## Team roster
 
 The Roster tab includes the 15 Northland Nomads players. Filter by position or search by name. Open a profile to see the player’s details, session totals and recent match reports. Select Compare to view two players or two sessions side by side.
